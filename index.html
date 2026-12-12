@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.5.1";
+window.APP_VERSION = "2.6.0";
 window.showFatal = function (title, detail) {
   var box = document.getElementById("fatal");
   if (!box) {
@@ -280,6 +280,14 @@ input[type=range]{width:100%;accent-color:var(--pink);margin:4px 0 16px}
 #passby p{margin:2px 0 0;font-size:13.5px;color:var(--ink-2)}
 #passby .pb-x{margin-left:auto;width:28px;height:28px;border-radius:50%;background:rgba(127,127,160,.18);flex:none;align-self:flex-start}
 #passby .actions{margin-top:10px}
+/* what's new */
+.wn-list{list-style:none;margin:0 0 16px;padding:0}
+#modal .wn-list li{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35}
+#modal .wn-list li::before{display:none !important}
+.wn-list .wi{width:34px;height:34px;border-radius:10px;background:rgba(224,33,138,.14);display:grid;place-items:center;font-size:18px;flex:none}
+.wn-list b{display:block;font-size:15px;color:var(--ink);margin-bottom:1px}
+.wn-list div span{font-size:14px;line-height:1.35;color:var(--ink-2)}
+.wn-tag{display:inline-block;font:700 12px var(--pixel);color:#fff;background:var(--pink);border-radius:6px;padding:3px 7px;margin-top:10px}
 /* blue dot */
 .me{width:24px;height:24px;position:relative;pointer-events:none}
 .me-dot{position:absolute;inset:3px;border-radius:50%;background:var(--apple);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35);z-index:3}
@@ -1078,6 +1086,7 @@ function openSettings() {
     <div class="actions" style="margin-bottom:16px">
       ${IS_IOS && !STANDALONE ? `<button class="btn ghost" id="howInstall">Add to Home Screen</button>` : ""}
       <button class="btn ghost" id="showIntro">Show the intro again</button>
+      <button class="btn ghost" id="showNew">What’s new</button>
     </div>
     <p class="small">${IS_IOS ? `Tired of being asked for your location? In the Settings app go to Apps → Safari → Location and choose Allow.<br><br>` : ""}
       ${INV.length.toLocaleString()} mosaics in ${cities.length} places, from the community-built
@@ -1128,6 +1137,7 @@ function openSettings() {
   };
   const hi = $("#howInstall"); if (hi) hi.onclick = () => { closeSheet(); showInstall(); };
   $("#showIntro").onclick = () => { closeSheet(); showIntro(); };
+  $("#showNew").onclick = () => { closeSheet(); showWhatsNew(); };
 }
 function idsFromText(t) {
   const out = new Set();
@@ -2360,7 +2370,31 @@ function showInstall() {
     <div class="actions"><button class="btn primary" id="mOk">Got it</button></div>`, () => store.set("installSeen", true));
   $("#mOk").onclick = () => { store.set("installSeen", true); closeModal(); };
 }
-if (!store.get("introSeen", false)) setTimeout(showIntro, 700);
+/* "What's new" — shown once to people who used the app before this update.
+   For a future update: change WHATS_NEW_ID and the list below, and everyone sees it once more. */
+const WHATS_NEW_ID = "2.6";
+const WHATS_NEW = [
+  ["🚌", "Buses, trains and more", "In Routes → Make my own, tick the transport you’re happy to use. Every leg tells you which bus or train to catch, where from and where to get off."],
+  ["👀", "Walk-past alerts", "Walk near an invader you haven’t flashed and the app tells you, so you don’t miss it. Works while the app is open."],
+  ["📷", "Photos on the wall", "Tap an invader, then Photos, to see what it looks like where it is."],
+  ["📍", "Copy location", "Copy an invader’s exact location to paste into Maps or send to a friend."],
+  ["🔗", "Share", "Send Invader Radar to friends from the Share button in the menu."],
+  ["🗺️", "Less bunched up", "Invaders now show one by one as soon as you zoom in a little."],
+  ["☰", "New menu button", "Settings, import and backup now live behind the three lines at the top right."],
+  ["🔆", "Keep the screen on", "A new switch in the menu stops your phone going to sleep while you hunt."]
+];
+function showWhatsNew() {
+  const card = openModal(`
+    ${bigIcon("", "#1a1528")}
+    <span class="wn-tag">NEW IN ${esc(window.APP_VERSION)}</span>
+    <h3>What’s new in Invader Radar</h3>
+    <ul class="wn-list">${WHATS_NEW.map(([i, h, s]) => `<li><span class="wi" aria-hidden="true">${i}</span><div><b>${h}</b><span>${s}</span></div></li>`).join("")}</ul>
+    <div class="actions"><button class="btn primary" id="wnOk">Let’s go</button></div>`, () => store.set("whatsNewSeen", WHATS_NEW_ID));
+  card.querySelector(".modal-ico").appendChild(drawInvader(document.createElement("canvas"), "#e0218a", {scale: 4, outline: null}));
+  $("#wnOk").onclick = () => { store.set("whatsNewSeen", WHATS_NEW_ID); closeModal(); };
+}
+if (!store.get("introSeen", false)) { store.set("whatsNewSeen", WHATS_NEW_ID); setTimeout(showIntro, 700); }   // brand new: the intro covers it
+else if (store.get("whatsNewSeen", null) !== WHATS_NEW_ID) setTimeout(showWhatsNew, 900);
 
 /* ================= resume a route after an update or reopening ================= */
 const savedNav = store.get("nav", null);
