@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.7.0";
+window.APP_VERSION = "2.8.0";
 window.showFatal = function (title, detail) {
   var box = document.getElementById("fatal");
   if (!box) {
@@ -100,7 +100,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{ou
   border-radius:20px 20px 0 0;padding:8px 18px calc(var(--sab) + 16px);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.25,1),max-height .3s ease;
   max-height:78vh;overflow:auto;overscroll-behavior:contain}
 #sheet.half{max-height:min(46vh,520px)}
-#sheet.peek{max-height:calc(var(--sab) + 200px);overflow:hidden}
+#sheet.peek{max-height:calc(var(--sab) + 252px);overflow:hidden}
 #sheet.open{transform:none}
 @media (min-width:700px){#sheet{left:calc(var(--sal) + 10px);bottom:calc(var(--sab) + 10px);border-radius:20px;width:420px}}
 .grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px;position:relative;cursor:grab}
@@ -305,6 +305,14 @@ input[type=range]{width:100%;accent-color:var(--pink);margin:4px 0 16px}
 .ptchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .ptchips button{padding:8px 11px;border-radius:9px;background:rgba(127,127,160,.14);font-weight:600;font-size:14px}
 .ptchips button[aria-pressed=true]{background:var(--pink);color:#fff}
+/* export legs */
+#modal ol.exlegs{list-style:none;margin:0 0 14px;padding:0;counter-reset:none}
+#modal ol.exlegs li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+#modal ol.exlegs li::before{display:none}
+#modal ol.exlegs li span{flex:1;min-width:0}
+#modal ol.exlegs li b{display:block;font-family:var(--pixel);font-size:13px}
+#modal ol.exlegs li small{color:var(--ink-2);font-size:12px}
+#modal ol.exlegs .sbtn{display:inline-grid;place-items:center;text-decoration:none;color:var(--apple)}
 /* blue dot */
 .me{width:24px;height:24px;position:relative;pointer-events:none}
 .me-dot{position:absolute;inset:3px;border-radius:50%;background:var(--apple);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35);z-index:3}
@@ -1896,7 +1904,10 @@ function renderRouteSheet(route, loading) {
     <div class="actions" style="margin-bottom:12px">
       <button class="btn blue" id="goRoute">Start</button>
       ${route.kind === "gen" ? `<button class="btn ghost" id="nextRoute">Next area</button>` : ""}
-      <button class="btn ghost" id="saveRoute" style="flex:0 0 auto;min-width:0" ${route.savedId ? "disabled" : ""}>${route.savedId ? "Saved ✓" : "Save"}</button>
+    </div>
+    <div class="actions" style="margin:-4px 0 12px">
+      <button class="btn ghost small" id="saveRoute" style="flex:1" ${route.savedId ? "disabled" : ""}>${route.savedId ? "Saved ✓" : "Save route"}</button>
+      <button class="btn ghost small" id="mapsRoute" style="flex:1">Open in Maps</button>
     </div>
     ${route.leftOut ? `<p class="small">${route.leftOut} invader${route.leftOut === 1 ? " you’ve" : "s you’ve"} flashed since saving ${route.leftOut === 1 ? "is" : "are"} left out.</p>` : ""}
     ${t.rides ? `<p class="small">Times allow about ${WAIT_AVG} minutes of waiting for each bus or train.</p>` : ""}
@@ -1911,7 +1922,53 @@ function renderRouteSheet(route, loading) {
   $("#goRoute").onclick = () => startNav(route);
   const nx = $("#nextRoute"); if (nx) nx.onclick = () => generateRoute(true);
   $("#saveRoute").onclick = () => saveRoute(route);
+  $("#mapsRoute").onclick = () => showExport(route);
   $("#backRoutes").onclick = () => { clearRouteDisplay(); openRoutes(route.kind === "city" ? "suggested" : route.kind === "saved" ? "saved" : "make"); };
+}
+
+/* ---------- open a route in Google Maps / Apple Maps ----------
+   Google Maps links can carry a few stops at once (3 on phones, 9 on computers) but not for public transport.
+   Apple Maps links only go from one place to the next, so those are given leg by leg. */
+const IS_MOBILE = IS_IOS || /Android/i.test(navigator.userAgent);
+const ll6 = p => `${(+p.lat).toFixed(6)},${(+p.lng).toFixed(6)}`;
+function googleDir(from, to, way, mode) {
+  const q = new URLSearchParams({api: "1", destination: ll6(to), travelmode: mode});
+  if (from) q.set("origin", ll6(from));
+  if (way.length) q.set("waypoints", way.map(ll6).join("|"));
+  return "https://www.google.com/maps/dir/?" + q.toString();
+}
+function appleDir(from, to, mode) {
+  if (mode === "bicycling") return `https://maps.apple.com/directions?${from ? `source=${ll6(from)}&` : ""}destination=${ll6(to)}&mode=cycling`;
+  return `https://maps.apple.com/?${from ? `saddr=${ll6(from)}&` : ""}daddr=${ll6(to)}&dirflg=${mode === "transit" ? "r" : "w"}`;
+}
+function showExport(route, mode) {
+  mode = mode || store.get("exportMode", null) || (routeTotals(route).rides ? "transit" : "walking");
+  const pts = routePoints(route);                       // start (if any), stops, back home (loop)
+  const label = (p, i) => p === route.start ? (p.label === "You" ? "Start" : p.label) : route.loop && i === pts.length - 1 ? "Back to start" : p.id;
+  const stops = pts.map((p, i) => ({p, name: label(p, i)}));
+  if (!route.start) stops.unshift({p: null, name: "Your location"});
+  // whole-route Google links, split so each stays within the waypoint limit
+  const per = (IS_MOBILE ? 3 : 9) + 2, parts = [];
+  for (let i = 0; i < stops.length - 1; i += per - 1) parts.push(stops.slice(i, Math.min(i + per, stops.length)));
+  const legs = stops.slice(1).map((s, i) => ({from: stops[i], to: s}));
+  const card = openModal(`
+    <h3 style="margin-top:0">Open in Maps</h3>
+    <div class="seg" role="group" style="margin-bottom:14px">${[["walking", "Walk"], ["bicycling", "Cycle"], ["transit", "Public transport"]]
+      .map(([k, l]) => `<button data-em="${k}" aria-pressed="${k === mode}">${l}</button>`).join("")}</div>
+    ${mode === "transit"
+      ? `<p style="font-size:14px">Maps apps can’t plan public transport through several stops at once, so open each leg below.</p>`
+      : `<p class="label" style="margin:0 0 6px">Whole route in Google Maps</p>
+         <div class="actions" style="margin-bottom:6px">${parts.map((pt, i) => `<a class="btn primary small" style="flex:1 1 40%" target="_blank" rel="noopener"
+            href="${googleDir(pt[0].p, pt[pt.length - 1].p, pt.slice(1, -1).map(s => s.p), mode)}">${parts.length > 1 ? `Part ${i + 1}: ${esc(pt[0].name)} → ${esc(pt[pt.length - 1].name)}` : "Open the whole route"}</a>`).join("")}</div>
+         <p style="font-size:13px">${parts.length > 1 ? `Google Maps only takes a few stops per link, so the route is split into ${parts.length} parts. ` : ""}Apple Maps links can’t hold several stops, so for Apple Maps use the legs below.</p>`}
+    <p class="label" style="margin:10px 0 6px">Leg by leg</p>
+    <ol class="exlegs">${legs.map(l => `<li><span><b>${esc(l.to.name)}</b><small>from ${esc(l.from.name)}</small></span>
+      <a class="sbtn" target="_blank" rel="noopener" href="${appleDir(l.from.p, l.to.p, mode)}">Apple</a>
+      <a class="sbtn" target="_blank" rel="noopener" href="${googleDir(l.from.p, l.to.p, [], mode)}">Google</a></li>`).join("")}</ol>
+    ${mode === "bicycling" ? `<p style="font-size:12.5px">Cycling links for Apple Maps need iOS 18.4 or later.</p>` : ""}
+    <div class="actions"><button class="btn ghost" id="exClose">Done</button></div>`);
+  card.querySelectorAll("[data-em]").forEach(b => b.onclick = () => { store.set("exportMode", b.dataset.em); showExport(route, b.dataset.em); });
+  $("#exClose").onclick = closeModal;
 }
 
 /* ---------- saved routes (kept on this device, survive updates) ---------- */
@@ -2515,8 +2572,9 @@ function showInstall() {
 }
 /* "What's new" — shown once to people who used the app before this update.
    For a future update: change WHATS_NEW_ID and the list below, and everyone sees it once more. */
-const WHATS_NEW_ID = "2.7";
+const WHATS_NEW_ID = "2.8";
 const WHATS_NEW = [
+  ["🗺️", "Open routes in Maps", "Any route can now open in Google Maps or Apple Maps, as a whole route or leg by leg, walking, cycling or by public transport."],
   ["👾", "Icons that show the state", "Damaged invaders look broken, destroyed ones are a crumpled heap, hidden ones are hollow, and ones you’ve flashed get a tick."],
   ["🎯", "Filter by points", "In the menu, choose to see only invaders worth 10, 20, 30, 40, 50 or 100 points."],
   ["🔢", "Clearer groups", "Grouped invaders now show two numbers: pink for ones still up and grey for destroyed."],
