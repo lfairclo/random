@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.6.0";
+window.APP_VERSION = "2.7.0";
 window.showFatal = function (title, detail) {
   var box = document.getElementById("fatal");
   if (!box) {
@@ -97,8 +97,10 @@ button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{ou
 
 /* bottom sheet */
 #sheet{position:fixed;z-index:12;left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);bottom:0;max-width:460px;
-  border-radius:20px 20px 0 0;padding:8px 18px calc(var(--sab) + 16px);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.25,1);
+  border-radius:20px 20px 0 0;padding:8px 18px calc(var(--sab) + 16px);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.25,1),max-height .3s ease;
   max-height:78vh;overflow:auto;overscroll-behavior:contain}
+#sheet.half{max-height:min(46vh,520px)}
+#sheet.peek{max-height:calc(var(--sab) + 200px);overflow:hidden}
 #sheet.open{transform:none}
 @media (min-width:700px){#sheet{left:calc(var(--sal) + 10px);bottom:calc(var(--sab) + 10px);border-radius:20px;width:420px}}
 .grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px;position:relative;cursor:grab}
@@ -174,6 +176,11 @@ input[type=range]{width:100%;accent-color:var(--pink);margin:4px 0 16px}
   box-shadow:0 0 0 3px rgba(255,255,255,.9),0 3px 10px rgba(0,0,0,.3);cursor:pointer;line-height:1;transition:transform .15s}
 .cl:hover{transform:scale(1.08)}
 .cl.mostly-gone{background:var(--slate)}
+.cl{padding:0 6px}
+.cl.split{display:flex;padding:0;overflow:hidden;background:var(--slate)}
+.cl.split span{display:grid;place-items:center;height:100%;padding:0 7px}
+.cl-live{background:var(--pink)}
+.cl-dead{background:var(--slate)}
 .stopm{width:22px;height:22px;border-radius:7px;background:var(--apple);color:#fff;font:700 11px var(--pixel);display:grid;place-items:center;
   box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.35);pointer-events:none}
 .stopm.done{background:var(--slate)}
@@ -251,8 +258,8 @@ input[type=range]{width:100%;accent-color:var(--pink);margin:4px 0 16px}
 .photos a{flex:none;scroll-snap-align:start}
 .photos img{display:block;height:190px;width:auto;max-width:280px;border-radius:12px;object-fit:cover;background:rgba(127,127,160,.15)}
 /* transport choices */
-.modes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
-.modes label{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:10px;background:rgba(127,127,160,.14);font-size:14px;font-weight:600;cursor:pointer}
+.modes{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}
+.modes label{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;background:rgba(127,127,160,.12);font-size:15px;font-weight:600;cursor:pointer}
 .modes label:has(input:checked){background:rgba(224,33,138,.16)}
 .modes input{accent-color:var(--pink);width:18px;height:18px;margin:0}
 .modes .walkonly{background:transparent;padding-left:2px;color:var(--ink-2);cursor:default}
@@ -288,6 +295,16 @@ input[type=range]{width:100%;accent-color:var(--pink);margin:4px 0 16px}
 .wn-list b{display:block;font-size:15px;color:var(--ink);margin-bottom:1px}
 .wn-list div span{font-size:14px;line-height:1.35;color:var(--ink-2)}
 .wn-tag{display:inline-block;font:700 12px var(--pixel);color:#fff;background:var(--pink);border-radius:6px;padding:3px 7px;margin-top:10px}
+/* saved routes */
+.srow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.srow:last-of-type{border-bottom:0}
+.srow .rcard{border-bottom:0;flex:1;min-width:0}
+.sbtn{flex:none;height:34px;padding:0 10px;border-radius:9px;background:rgba(127,127,160,.14);font-size:13px;font-weight:600}
+.sbtn.danger{background:#e5484d;color:#fff}
+/* points filter */
+.ptchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ptchips button{padding:8px 11px;border-radius:9px;background:rgba(127,127,160,.14);font-weight:600;font-size:14px}
+.ptchips button[aria-pressed=true]{background:var(--pink);color:#fff}
 /* blue dot */
 .me{width:24px;height:24px;position:relative;pointer-events:none}
 .me-dot{position:absolute;inset:3px;border-radius:50%;background:var(--apple);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35);z-index:3}
@@ -506,6 +523,9 @@ const BY_ID = new Map(INV.map(v => [v.id, v]));
 const BY_NUM = new Map(INV.map(v => [v.code + "#" + parseInt(v.id.split("_")[1], 10), v]));
 const findId = (code, num) => BY_ID.get(`${code}_${num}`) || BY_NUM.get(code + "#" + parseInt(num, 10)) || null;
 const flashable = v => v.s === 0 || v.s === 1;
+const PT_KEYS = ["10", "20", "30", "40", "50", "100"];
+const ptsKey = v => PT_KEYS.includes(String(v.pts)) ? String(v.pts) : "other";
+const pointsOk = v => !prefs.pts?.length || prefs.pts.includes(ptsKey(v));
 
 const cities = (() => {
   const m = new Map();
@@ -529,9 +549,10 @@ const store = {
 };
 try { navigator.storage?.persist?.(); } catch {}
 const flashed = new Set(store.get("flashed", []));
-const prefs = Object.assign({hideDestroyed: false, hideFlashed: false, locationOn: false, voice: true, alerts: true, loop: false, modes: [], detector: true, awake: false,
+const prefs = Object.assign({pts: [], hideDestroyed: false, hideFlashed: false, locationOn: false, voice: true, alerts: true, loop: false, modes: [], detector: true, awake: false,
   style: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "streets"}, store.get("prefs", {}));
 if (!Array.isArray(prefs.modes)) prefs.modes = [];
+if (!Array.isArray(prefs.pts)) prefs.pts = [];
 const saveFlashed = () => store.set("flashed", [...flashed]);
 const savePrefs = () => store.set("prefs", prefs);
 const learned = store.get("glyphs2", {});   // glyphs learned from the user's own screenshots
@@ -575,17 +596,34 @@ const STYLES = {
 };
 if (!STYLES[prefs.style]) prefs.style = "streets";
 const GLYPH = ["..X.....X..","...X...X...","..XXXXXXX..",".XX.XXX.XX.","XXXXXXXXXXX","X.XXXXXXX.X","X.X.....X.X","...XX.XX..."];
-function drawInvader(canvas, color, {scale = 4, alpha = 1, outline = "#fff"} = {}) {
+/* one shape per status (same order as S_NAME): whole, broken on one side, crumpled heap, hollow (hidden), question mark */
+const GLYPHS = [
+  GLYPH,
+  ["..X........","...X...X...","..XXXXX.X..",".XX.XX..X..","XXXXXX.....","X.XXXX.....","X.X......X.","...XX....X."],
+  ["...........","...........","....X......","...........","...X.X.X...","..XXX.XX.X.",".XX.XXXX.XX","XXXXXXXXXXX"],
+  GLYPH.map((row, y) => [...row].map((c, x) => c === "X" && [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .some(([dx, dy]) => (GLYPH[y + dy]?.[x + dx] || ".") !== "X") ? "X" : ".").join("")),
+  ["...XXXXX...","..XX...XX..",".......XX..",".....XXX...","....XX.....","....XX.....","...........","....XX....."]
+];
+const TICK = ["....X", "...X.", "X.X..", ".X..."];
+function drawInvader(canvas, color, {scale = 4, alpha = 1, outline = "#fff", glyph = GLYPH, tick = false} = {}) {
   const W = GLYPH[0].length + 2, H = GLYPH.length + 2;
   canvas.width = W * scale; canvas.height = H * scale;
   const g = canvas.getContext("2d");
   g.globalAlpha = alpha;
   if (outline) {
     g.fillStyle = outline;
-    GLYPH.forEach((row, y) => [...row].forEach((c, x) => { if (c === "X") g.fillRect(x * scale, y * scale, 3 * scale, 3 * scale); }));
+    glyph.forEach((row, y) => [...row].forEach((c, x) => { if (c === "X") g.fillRect(x * scale, y * scale, 3 * scale, 3 * scale); }));
   }
   g.fillStyle = color;
-  GLYPH.forEach((row, y) => [...row].forEach((c, x) => { if (c === "X") g.fillRect((x + 1) * scale, (y + 1) * scale, scale, scale); }));
+  glyph.forEach((row, y) => [...row].forEach((c, x) => { if (c === "X") g.fillRect((x + 1) * scale, (y + 1) * scale, scale, scale); }));
+  if (tick) {   // flashed: a small green tick in the corner
+    g.globalAlpha = 1;
+    const ox = W - 6, oy = H - 5;
+    g.fillStyle = "#fff"; g.fillRect((ox - .5) * scale, (oy - .5) * scale, 6 * scale, 5 * scale);
+    g.fillStyle = "#1f9d4c";
+    TICK.forEach((row, y) => [...row].forEach((c, x) => { if (c === "X") g.fillRect((ox + x) * scale, (oy + y) * scale, scale, scale); }));
+  }
   return canvas;
 }
 
@@ -607,6 +645,7 @@ function buildGeoJSON() {
     const f = flashed.has(v.id);
     if (prefs.hideDestroyed && v.s === 2) continue;
     if (prefs.hideFlashed && f) continue;
+    if (!pointsOk(v)) continue;
     features.push({type: "Feature", geometry: {type: "Point", coordinates: [v.lng, v.lat]},
       properties: {id: v.id, s: v.s, f: f ? 1 : 0, k: (f ? 0 : 10) + (4 - v.s)}});
   }
@@ -616,7 +655,7 @@ function addSprites() {
   S_COLOR.forEach((col, i) => [0, 1].forEach(f => {
     const name = `inv-${i}-${f}`;
     if (map.hasImage(name)) return;
-    const c = drawInvader(document.createElement("canvas"), col, {alpha: f ? .38 : 1});
+    const c = drawInvader(document.createElement("canvas"), col, {alpha: f ? .38 : 1, glyph: GLYPHS[i], tick: !!f});
     map.addImage(name, c.getContext("2d").getImageData(0, 0, c.width, c.height), {pixelRatio: 2});
   }));
 }
@@ -624,7 +663,7 @@ function addLayers() {
   addSprites();
   const add = (id, src) => { if (!map.getSource(id)) map.addSource(id, src); };
   add("inv", {type: "geojson", data: buildGeoJSON(), cluster: !focusIds, clusterMaxZoom: 12, clusterRadius: 72,
-    clusterProperties: {live: ["+", ["case", ["any", ["==", ["get", "s"], 0], ["==", ["get", "s"], 1]], 1, 0]]}});
+    clusterProperties: {dead: ["+", ["case", ["==", ["get", "s"], 2], 1, 0]], live: ["+", ["case", ["any", ["==", ["get", "s"], 0], ["==", ["get", "s"], 1]], 1, 0]]}});
   add("acc", {type: "geojson", data: accuracyGeo()});
   add("route", {type: "geojson", data: routeGeo});
   add("sel", {type: "geojson", data: selGeo});
@@ -673,12 +712,13 @@ function updateClusters() {
     if (clusterMarkers.has(id)) continue;
     const el = document.createElement("button");
     el.className = "cl";
-    const n = p.point_count, size = Math.round(28 + Math.min(26, Math.log2(n) * 4));
-    el.style.width = el.style.height = size + "px";
+    const n = p.point_count, dead = p.dead || 0, live = n - dead, size = Math.round(28 + Math.min(26, Math.log2(n) * 4));
+    const fmt = k => k >= 1000 ? (k / 1000).toFixed(1) + "k" : k;
+    el.style.height = el.style.minWidth = size + "px";
     el.style.fontSize = (n >= 1000 ? 11 : n >= 100 ? 12 : 14) + "px";
-    el.textContent = n >= 1000 ? (n / 1000).toFixed(1) + "k" : n;
-    el.setAttribute("aria-label", `${n} invaders here, zoom in`);
-    if (p.live / n < .35) el.classList.add("mostly-gone");
+    if (live && dead) { el.classList.add("split"); el.innerHTML = `<span class="cl-live">${fmt(live)}</span><span class="cl-dead">${fmt(dead)}</span>`; }
+    else { el.textContent = fmt(n); if (!live) el.classList.add("mostly-gone"); }
+    el.setAttribute("aria-label", `${live} invaders still up${dead ? ` and ${dead} destroyed` : ""} here, zoom in`);
     el.addEventListener("click", async ev => {
       ev.stopPropagation();
       const src = map.getSource("inv");
@@ -689,6 +729,7 @@ function updateClusters() {
       map.easeTo({center: f.geometry.coordinates, zoom: Math.min(z + .3, 18)});
     });
     clusterMarkers.set(id, new maplibregl.Marker({element: el}).setLngLat(f.geometry.coordinates).addTo(map));
+    el.setAttribute("aria-label", `${live} invaders still up${dead ? ` and ${dead} destroyed` : ""} here, zoom in`);
   }
   for (const [id, m] of clusterMarkers) if (!seen.has(id)) { m.remove(); clusterMarkers.delete(id); }
 }
@@ -707,10 +748,16 @@ map.on("click", e => {
   if (selecting || !map.getLayer("inv")) return;
   if (!map.queryRenderedFeatures(e.point, {layers: ["inv"]}).length && !["route", "routes"].includes(sheetFor?.type)) closeSheet();
 });
+/* remember the view in the address and on the device — at most once a second, because tilting or
+   rotating the map fires lots of "moved" events and Safari blocks frequent address changes */
+let viewSaveTimer = 0;
 map.on("moveend", () => {
-  const c = map.getCenter();
-  history.replaceState(null, "", `#zoom=${map.getZoom().toFixed(2)}&lat=${c.lat.toFixed(5)}&lng=${c.lng.toFixed(5)}`);
-  store.set("view", {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), zoom: +map.getZoom().toFixed(2)});
+  clearTimeout(viewSaveTimer);
+  viewSaveTimer = setTimeout(() => {
+    const c = map.getCenter(), z = map.getZoom();
+    try { history.replaceState(null, "", `#zoom=${z.toFixed(2)}&lat=${c.lat.toFixed(5)}&lng=${c.lng.toFixed(5)}`); } catch {}
+    store.set("view", {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), zoom: +z.toFixed(2)});
+  }, 1000);
 });
 
 /* ================= helpers ================= */
@@ -738,7 +785,7 @@ const fmtDist = m => m < 1000 ? `${Math.max(5, Math.round(m / 5) * 5)} m` : m < 
 const fmtDur = min => { min = Math.max(1, Math.round(min)); return min < 60 ? `${min} min` : `${Math.floor(min/60)} h${min % 60 ? ` ${min % 60} min` : ""}`; };
 const ll = a => ({lng: a[0], lat: a[1]});
 function spriteCanvas(v, scale = 3) {
-  return drawInvader(document.createElement("canvas"), S_COLOR[v.s], {scale, alpha: flashed.has(v.id) ? .38 : 1, outline: null});
+  return drawInvader(document.createElement("canvas"), S_COLOR[v.s], {scale, alpha: flashed.has(v.id) ? .38 : 1, outline: null, glyph: GLYPHS[v.s], tick: flashed.has(v.id)});
 }
 function dirLink(p, mode = "w") {
   const dest = `${p.lat},${p.lng}`;
@@ -753,13 +800,23 @@ function setFlashed(id, on) {
 /* ================= bottom sheet ================= */
 const sheet = $("#sheet");
 let sheetFor = null;
+let sheetSize = "full";
+function setSheetSize(s) {
+  sheetSize = s;
+  sheet.classList.toggle("half", s === "half");
+  sheet.classList.toggle("peek", s === "peek");
+  if (s === "peek") sheet.scrollTop = 0;
+}
 function openSheet(type, html, extra = {}) {
   const prev = sheetFor;
   sheetFor = {type, ...extra};
   if (prev?.type === "route" && type !== "route" && !nav) clearRouteDisplay();
+  const sameRoute = prev?.type === "route" && type === "route" && sheet.classList.contains("open");
+  const keepScroll = sameRoute ? sheet.scrollTop : 0;
+  setSheetSize(type === "route" ? (sameRoute ? sheetSize : "half") : "full");
   sheet.innerHTML = `<div class="grab"></div>` + html;
   sheet.classList.add("open");
-  sheet.scrollTop = 0;
+  sheet.scrollTop = keepScroll;
   sheet.querySelectorAll(".sh-close").forEach(b => b.onclick = closeSheet);
 }
 function closeSheet() {
@@ -768,17 +825,24 @@ function closeSheet() {
   sheet.classList.remove("open"); sheetFor = null;
   if (prev?.type === "route" && !nav) clearRouteDisplay();
 }
-/* drag the sheet down (by its bar, or anywhere once it's scrolled to the top) to close it */
+/* drag the sheet down (by its bar, or anywhere once it's scrolled to the top) to close it.
+   A route panel shrinks instead of closing (full → half → peek), and drags back up the same way. */
 (() => {
-  let y0 = null, t0 = 0, dy = 0, dragging = false, canDrag = false;
+  let y0 = null, t0 = 0, dy = 0, dragging = false, canDrag = false, up = false, canUp = false;
+  const isRoute = () => sheetFor?.type === "route";
   sheet.addEventListener("touchstart", e => {
     if (!sheet.classList.contains("open") || e.touches.length > 1) return;
-    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; dragging = false;
-    canDrag = !e.target.closest("input[type=range],select,textarea") && (sheet.scrollTop <= 0 || !!e.target.closest(".grab,.sh-head"));
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; dragging = false; up = false;
+    const onHandle = !!e.target.closest(".grab,.sh-head,.stat-row");
+    canDrag = !e.target.closest("input[type=range],select,textarea") && (sheet.scrollTop <= 0 || onHandle);
+    canUp = isRoute() && sheetSize !== "full" && (onHandle || sheetSize === "peek") && !e.target.closest("button,a,input");
   }, {passive: true});
   sheet.addEventListener("touchmove", e => {
-    if (y0 == null || !canDrag) return;
+    if (y0 == null) return;
     const d = e.touches[0].clientY - y0;
+    if (!dragging && canUp && d < -14) { up = true; e.preventDefault(); return; }
+    if (up) { e.preventDefault(); return; }
+    if (!canDrag) return;
     if (!dragging) {
       if (d > 8) { dragging = true; sheet.style.transition = "none"; }
       else { if (d < -4) canDrag = false; return; }
@@ -788,16 +852,24 @@ function closeSheet() {
     e.preventDefault();
   }, {passive: false});
   const end = () => {
-    if (dragging) {
+    if (up) setSheetSize(sheetSize === "peek" ? "half" : "full");
+    else if (dragging) {
       sheet.style.transition = "";
+      sheet.style.transform = "";
       const fast = dy / Math.max(1, Date.now() - t0) > .45;
-      if (dy > 110 || (fast && dy > 35)) closeSheet(); else sheet.style.transform = "";
+      if (dy > 110 || (fast && dy > 35)) {
+        if (isRoute()) setSheetSize(sheetSize === "full" ? "half" : "peek");
+        else closeSheet();
+      }
     }
-    y0 = null; dragging = false;
+    y0 = null; dragging = false; up = false;
   };
   sheet.addEventListener("touchend", end);
   sheet.addEventListener("touchcancel", end);
-  sheet.addEventListener("click", e => { if (e.target.closest(".grab")) closeSheet(); });
+  sheet.addEventListener("click", e => {
+    if (!e.target.closest(".grab")) return;
+    if (isRoute()) setSheetSize(sheetSize === "peek" ? "half" : "peek"); else closeSheet();
+  });
 })();
 const head = (title, sub = "") => `<div class="sh-head"><div style="flex:1;min-width:0"><p class="sh-title">${title}</p>${sub ? `<p class="sh-sub">${sub}</p>` : ""}</div><button class="sh-close" aria-label="Close">✕</button></div>`;
 
@@ -1038,7 +1110,7 @@ function openNearby() {
     if (b) b.onclick = () => { if (startLocation({fly: false})) openNearby(); };
     return;
   }
-  const list = INV.filter(v => (flashable(v) || v.s === 4) && !flashed.has(v.id))
+  const list = INV.filter(v => (flashable(v) || v.s === 4) && !flashed.has(v.id) && pointsOk(v))
     .map(v => ({v, d: distM(loc.me, v)})).sort((a, b) => a.d - b.d).slice(0, 25);
   const h = loc.headingLive ? loc.heading ?? 0 : 0;
   openSheet("near", head("Nearby invaders", "Closest mosaics you haven’t flashed yet.") + `
@@ -1065,6 +1137,10 @@ function openSettings() {
     </div>
     <label class="tog">Hide destroyed mosaics<input type="checkbox" id="tDes" ${prefs.hideDestroyed ? "checked" : ""}></label>
     <label class="tog">Hide ones I’ve flashed<input type="checkbox" id="tFl" ${prefs.hideFlashed ? "checked" : ""}></label>
+    <p class="label" style="margin:14px 0 8px">Show invaders worth</p>
+    <div class="ptchips" role="group" aria-label="Filter by points">${["all", ...PT_KEYS, "other"].map(k =>
+      `<button data-pts="${k}" aria-pressed="${k === "all" ? !prefs.pts.length : prefs.pts.includes(k)}">${k === "all" ? "All" : k === "other" ? "Other" : k + " pts"}</button>`).join("")}</div>
+    <p class="small" style="margin:0 0 4px">Also used for routes and the nearby list.</p>
     <label class="tog">Speak directions out loud<input type="checkbox" id="tVoice" ${prefs.voice ? "checked" : ""}></label>
     <label class="tog">Tell me when I walk past an invader<input type="checkbox" id="tDetect" ${prefs.detector ? "checked" : ""}></label>
     <label class="tog">Keep the screen on while the app is open<input type="checkbox" id="tAwake" ${prefs.awake ? "checked" : ""}></label>
@@ -1099,7 +1175,7 @@ function openSettings() {
       Not affiliated with Invader or Flash Invaders. Your flashed list is saved on this device. Version ${window.APP_VERSION}.</p>`);
   sheet.querySelectorAll(".legend span").forEach(sp => {
     const l = sp.dataset.l;
-    sp.prepend(drawInvader(document.createElement("canvas"), S_COLOR[l === "f" ? 0 : +l], {scale: 3, alpha: l === "f" ? .38 : 1, outline: null}));
+    sp.prepend(drawInvader(document.createElement("canvas"), S_COLOR[l === "f" ? 0 : +l], {scale: 3, alpha: l === "f" ? .38 : 1, outline: null, glyph: GLYPHS[l === "f" ? 0 : +l], tick: l === "f"}));
   });
   sheet.querySelectorAll("[data-style]").forEach(b => b.onclick = () => {
     if (prefs.style === b.dataset.style) return;
@@ -1109,6 +1185,15 @@ function openSettings() {
   });
   $("#tDes").onchange = e => { prefs.hideDestroyed = e.target.checked; savePrefs(); refreshData(); };
   $("#tFl").onchange = e => { prefs.hideFlashed = e.target.checked; savePrefs(); refreshData(); };
+  sheet.querySelectorAll("[data-pts]").forEach(b => b.onclick = () => {
+    const k = b.dataset.pts;
+    if (k === "all") prefs.pts = [];
+    else prefs.pts = prefs.pts.includes(k) ? prefs.pts.filter(x => x !== k) : [...prefs.pts, k];
+    if (prefs.pts.length === PT_KEYS.length + 1) prefs.pts = [];
+    savePrefs(); refreshData(); cityRouteCache.clear();
+    sheet.querySelectorAll("[data-pts]").forEach(x => x.setAttribute("aria-pressed", x.dataset.pts === "all" ? !prefs.pts.length : prefs.pts.includes(x.dataset.pts)));
+    toast(prefs.pts.length ? `Showing ${INV.filter(pointsOk).length.toLocaleString()} invaders worth ${prefs.pts.map(x => x === "other" ? "other amounts" : x).join(", ")}${prefs.pts.some(x => x !== "other") ? " pts" : ""}` : "Showing all invaders");
+  });
   $("#tVoice").onchange = e => { setVoice(e.target.checked); if (nav) renderNav(); };
   $("#tDetect").onchange = e => { prefs.detector = e.target.checked; savePrefs(); if (prefs.detector && !loc.watchId) startLocation({fly: false}); };
   $("#tAwake").onchange = e => { prefs.awake = e.target.checked; savePrefs(); syncAwake(); };
@@ -1347,7 +1432,7 @@ const FIND_MIN = 1.5;         // minutes to spot and flash each invader
 const estMin = (straightM, stops) => straightM * DETOUR / WALK_MPM + stops * FIND_MIN;
 const d = (a, b) => distM(a, b);
 const pathLen = pts => pts.reduce((s, p, i) => i ? s + d(pts[i-1], p) : 0, 0);
-const candidatesFor = (exclude = new Set()) => INV.filter(v => flashable(v) && !flashed.has(v.id) && !exclude.has(v.id));
+const candidatesFor = (exclude = new Set()) => INV.filter(v => flashable(v) && !flashed.has(v.id) && !exclude.has(v.id) && pointsOk(v));
 /* the kinds of transport a route may use; "api" are the Transitous/MOTIS mode names */
 const MODES = [
   {k: "bus",   label: "Bus",                 icon: "🚌", speed: 180, over: 11, api: ["BUS", "COACH"]},
@@ -1480,6 +1565,7 @@ function decodePolyline(str, precision = 6) {
 const modeKey = m => m === "WALK" ? "walk" : /BUS|COACH/.test(m) ? "bus" : /SUBWAY|METRO/.test(m) ? "metro"
   : m === "TRAM" ? "tram" : m === "FERRY" ? "ferry" : /CABLE|AERIAL|AREAL|FUNICULAR|GONDOLA/.test(m) ? "cable"
   : /RAIL|SUBURBAN|TRAIN|LONG_DISTANCE/.test(m) ? "train" : "other";
+const WAIT_AVG = 5;   // minutes waited for each bus/train, instead of timetable times
 const fmtTime = ms => isFinite(ms) ? new Date(ms).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "";
 function simplifyItin(it, whenMs) {
   if (!it?.legs?.length) return null;
@@ -1493,8 +1579,9 @@ function simplifyItin(it, whenMs) {
       geo: l.legGeometry?.points ? decodePolyline(l.legGeometry.points, l.legGeometry.precision || 6) : [[from.lng, from.lat], [to.lng, to.lat]]};
   }).filter(l => l.k !== "walk" || l.min >= .5 || l.dist > 40);
   if (!legs.length) return null;
-  const end = Date.parse(it.endTime) || legs[legs.length - 1].end;
-  return {min: Math.max((it.duration || 0) / 60, (end - whenMs) / 60000), end, legs};
+  // total = time actually walking and riding, plus an average wait for each ride (timetables ignored)
+  const rides = legs.filter(l => l.k !== "walk").length;
+  return {min: legs.reduce((s, l) => s + l.min, 0) + rides * WAIT_AVG, legs};
 }
 const TR_CACHE = new Map(); let trDownAt = 0;
 /* best public-transport itinerary from a to b, or null if none beats walking; "error" if the planner can't be reached */
@@ -1502,7 +1589,7 @@ async function planTransit(from, to, whenMs = Date.now()) {
   const keys = activeModes(); if (!keys.length) return null;
   if (Date.now() - trDownAt < 120e3) return "error";
   const api = keys.flatMap(k => MODE_BY[k].api), allowed = new Set(keys);
-  const ck = [from.lat.toFixed(4), from.lng.toFixed(4), to.lat.toFixed(4), to.lng.toFixed(4), keys.join(), Math.floor(whenMs / 600e3)].join("|");
+  const ck = [from.lat.toFixed(4), from.lng.toFixed(4), to.lat.toFixed(4), to.lng.toFixed(4), keys.join(), Math.floor(whenMs / 3600e3)].join("|");
   if (TR_CACHE.has(ck)) return TR_CACHE.get(ck);
   const base = {fromPlace: `${from.lat.toFixed(6)},${from.lng.toFixed(6)}`, toPlace: `${to.lat.toFixed(6)},${to.lng.toFixed(6)}`,
     time: new Date(whenMs).toISOString(), detailedTransfers: "true"};
@@ -1539,7 +1626,7 @@ function rideName(s) {
   }
 }
 const rideDetail = s => [`From ${s.from.name || "the stop"}${s.from.track ? ` (${s.k === "bus" ? "stop" : "platform"} ${s.from.track})` : ""}`,
-  isFinite(s.start) ? `leaves ${fmtTime(s.start)}` : "", `get off at ${s.to.name || "your stop"}`,
+  `get off at ${s.to.name || "your stop"}`,
   s.stops ? `${s.stops} stop${s.stops === 1 ? "" : "s"}` : "", fmtDur(s.min)].filter(Boolean).join(" · ");
 function transitLink(a, b) {
   return IS_APPLE ? `https://maps.apple.com/?saddr=${a.lat},${a.lng}&daddr=${b.lat},${b.lng}&dirflg=r`
@@ -1572,9 +1659,9 @@ async function nearestStation(p) {
 /* ---------- suggested routes for a city (k-means areas, computed on the phone) ---------- */
 const cityRouteCache = new Map();
 function cityRoutes(city) {
-  const key = city.name + ":" + flashed.size;
+  const key = city.name + ":" + flashed.size + ":" + prefs.pts.join();
   if (cityRouteCache.has(key)) return cityRouteCache.get(key);
-  const cands = city.list.filter(v => flashable(v) && !flashed.has(v.id));
+  const cands = city.list.filter(v => flashable(v) && !flashed.has(v.id) && pointsOk(v));
   const out = [];
   if (cands.length >= 3) {
     const k = Math.max(1, Math.min(16, Math.round(cands.length / 14)));
@@ -1738,8 +1825,7 @@ async function previewRoute(route) {
 }
 /* swap long walking legs for buses/trains where that's quicker (at most 20 look-ups per route, two at a time) */
 async function planRouteTransit(route) {
-  const when = []; let t = Date.now();
-  for (const L of route.legs) { when.push(t); t += (Math.min(L.min, legMin(L.from, L.to)) + FIND_MIN) * 60e3; }
+  const now = Date.now(), when = route.legs.map(() => now);
   const jobs = route.legs.map((L, i) => ({L, i})).filter(({L}) => L.min > 12 && d(L.from, L.to) > 800)
     .sort((a, b) => b.L.min - a.L.min).slice(0, 20);
   let ok = 0, failed = 0;
@@ -1807,6 +1893,13 @@ function renderRouteSheet(route, loading) {
       <div><b>${loading ? "…" : t.km.toFixed(1)}</b><small>km walk</small></div>
       ${t.rides ? `<div><b>${t.rides}</b><small>ride${t.rides === 1 ? "" : "s"}</small></div>` : `<div><b>${t.pts}</b><small>points</small></div>`}
     </div>
+    <div class="actions" style="margin-bottom:12px">
+      <button class="btn blue" id="goRoute">Start</button>
+      ${route.kind === "gen" ? `<button class="btn ghost" id="nextRoute">Next area</button>` : ""}
+      <button class="btn ghost" id="saveRoute" style="flex:0 0 auto;min-width:0" ${route.savedId ? "disabled" : ""}>${route.savedId ? "Saved ✓" : "Save"}</button>
+    </div>
+    ${route.leftOut ? `<p class="small">${route.leftOut} invader${route.leftOut === 1 ? " you’ve" : "s you’ve"} flashed since saving ${route.leftOut === 1 ? "is" : "are"} left out.</p>` : ""}
+    ${t.rides ? `<p class="small">Times allow about ${WAIT_AVG} minutes of waiting for each bus or train.</p>` : ""}
     ${route.planning ? `<p class="small">Finding buses and trains for the longer legs…</p>` : ""}
     ${route.getThere ? `<div class="getthere"><p class="label" style="margin:0">Getting to the start · ${fmtDur(route.getThere.min)}</p>${itinHTML(route.getThere, loc.me || route.start, route.start, route.start.label)}</div>` : ""}
     ${!route.planning && route.transitFailed ? `<p class="small">Couldn’t reach the bus and train planner, so this is a walking route. Long legs have a “Transit in Maps” link.</p>` : ""}
@@ -1814,14 +1907,34 @@ function renderRouteSheet(route, loading) {
     ${route.loop ? `<div class="note">Loop: the walk finishes back ${route.start ? (route.start.label === "You" ? "where you are now" : `at <b>${esc(route.start.label)}</b>`) : `at <b class="px">${esc(route.stops[0])}</b>`}.</div>` : ""}
     ${!loading && route.walk && !route.walk.exact ? `<p class="small">Couldn’t reach the directions service, so times are estimates and the line is straight.</p>` : ""}
     <ol class="stoplist">${stopsHTML(route)}</ol>
-    <div class="actions">
-      <button class="btn blue" id="goRoute">Start</button>
-      ${route.kind === "gen" ? `<button class="btn ghost" id="nextRoute">Next area</button>` : ""}
-    </div>
     <div class="actions" style="margin-top:10px"><button class="btn ghost small" id="backRoutes" style="flex:1">Back to routes</button></div>`);
   $("#goRoute").onclick = () => startNav(route);
   const nx = $("#nextRoute"); if (nx) nx.onclick = () => generateRoute(true);
-  $("#backRoutes").onclick = () => { clearRouteDisplay(); openRoutes(route.kind === "city" ? "suggested" : route.kind === "custom" ? "make" : "make"); };
+  $("#saveRoute").onclick = () => saveRoute(route);
+  $("#backRoutes").onclick = () => { clearRouteDisplay(); openRoutes(route.kind === "city" ? "suggested" : route.kind === "saved" ? "saved" : "make"); };
+}
+
+/* ---------- saved routes (kept on this device, survive updates) ---------- */
+const savedRoutes = () => { const s = store.get("savedRoutes", []); return Array.isArray(s) ? s : []; };
+function saveRoute(route) {
+  const list = savedRoutes();
+  const startHere = route.start && route.start.label === "You";
+  const item = {id: Date.now().toString(36), name: route.name.replace(/ from here$/, "").replace(/^My (route|loop) \(\d+\)$/, "My $1"),
+    stops: route.stops.slice(), loop: !!route.loop, fromHere: !!startHere,
+    start: route.start && !startHere ? {lat: route.start.lat, lng: route.start.lng, label: route.start.label, kind: route.start.kind || ""} : null,
+    savedAt: Date.now()};
+  if (list.some(s => s.name === item.name)) item.name += ` ${list.filter(s => s.name.startsWith(item.name)).length + 1}`;
+  list.unshift(item); store.set("savedRoutes", list);
+  route.savedId = item.id;
+  toast(`Saved as “${item.name}”. Find it in Routes → Saved.`, 3500);
+  renderRouteSheet(route, false);
+}
+function openSaved(s) {
+  const stops = s.stops.filter(id => BY_ID.has(id));
+  const left = stops.filter(id => !flashed.has(id));
+  if (!left.length) { toast("You’ve flashed every invader on this route!"); return; }
+  const start = s.start ? {...s.start} : s.fromHere && loc.me ? {lat: loc.me.lat, lng: loc.me.lng, label: "You"} : null;
+  previewRoute({name: s.name, kind: "saved", savedId: s.id, loop: s.loop, start, transit: !!s.start, stops: left, leftOut: stops.length - left.length});
 }
 
 /* ---------- routes sheet ---------- */
@@ -1833,8 +1946,37 @@ function defaultCity() {
 function openRoutes(tab = routesTab) {
   routesTab = tab;
   routesCity = routesCity || defaultCity();
-  const segs = `<div class="seg" role="group"><button data-tab="suggested" aria-pressed="${tab === "suggested"}">Suggested</button><button data-tab="make" aria-pressed="${tab === "make"}">Make my own</button></div>`;
-  if (tab === "suggested") {
+  const nSaved = savedRoutes().length;
+  const segs = `<div class="seg" role="group"><button data-tab="suggested" aria-pressed="${tab === "suggested"}">Suggested</button><button data-tab="make" aria-pressed="${tab === "make"}">Make my own</button><button data-tab="saved" aria-pressed="${tab === "saved"}">Saved${nSaved ? ` (${nSaved})` : ""}</button></div>`;
+  if (tab === "saved") {
+    const list = savedRoutes();
+    openSheet("routes", head("Routes") + segs + (list.length ? list.map(s => {
+      const left = s.stops.filter(id => BY_ID.has(id) && !flashed.has(id)).length;
+      return `<div class="srow" data-id="${esc(s.id)}">
+        <button class="rcard sopen"><span class="num">${left}</span><span class="t"><b>${esc(s.name)}</b>
+          <small>${s.stops.length} invaders${left < s.stops.length ? ` · ${left} left` : ""}${s.loop ? " · loop" : ""} · saved ${new Date(s.savedAt).toLocaleDateString([], {day: "numeric", month: "short"})}</small></span></button>
+        <button class="sbtn sren" aria-label="Rename ${esc(s.name)}">Rename</button>
+        <button class="sbtn sdel" aria-label="Delete ${esc(s.name)}">Delete</button></div>`;
+    }).join("") : `<p class="hint">No saved routes yet. Open or make a route, then tap <b>Save</b>.</p>`) +
+      `<p class="small">Saved routes stay on this device, even when the app updates. Invaders you’ve flashed since are left out when you open one.</p>`);
+    sheet.querySelectorAll(".srow").forEach(row => {
+      const s = savedRoutes().find(x => x.id === row.dataset.id); if (!s) return;
+      row.querySelector(".sopen").onclick = () => openSaved(s);
+      row.querySelector(".sren").onclick = () => {
+        row.innerHTML = `<input class="field" style="margin:0;flex:1" maxlength="60" value="${esc(s.name)}" aria-label="Route name"><button class="sbtn sok">Done</button>`;
+        const inp = row.querySelector("input"); inp.focus(); inp.select();
+        const done = () => { const all = savedRoutes(); const x = all.find(y => y.id === s.id); if (x && inp.value.trim()) x.name = inp.value.trim(); store.set("savedRoutes", all); openRoutes("saved"); };
+        row.querySelector(".sok").onclick = done;
+        inp.onkeydown = e => { if (e.key === "Enter") done(); };
+      };
+      const del = row.querySelector(".sdel");
+      del.onclick = () => {
+        if (del.dataset.sure) { store.set("savedRoutes", savedRoutes().filter(x => x.id !== s.id)); toast(`Deleted “${s.name}”`); openRoutes("saved"); return; }
+        del.dataset.sure = "1"; del.textContent = "Sure?"; del.classList.add("danger");
+        setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; del.textContent = "Delete"; del.classList.remove("danger"); } }, 4000);
+      };
+    });
+  } else if (tab === "suggested") {
     const list = cityRoutes(routesCity);
     openSheet("routes", head("Routes") + segs + `
       <select class="field" id="rCity">${cities.filter(c => c.code !== "SPACE" && c.list.some(flashable)).map(c => `<option ${c === routesCity ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
@@ -1853,7 +1995,8 @@ function openRoutes(tab = routesTab) {
       <span class="label">Where should it start?</span>
       <div class="seg" role="group"><button data-mode="near" aria-pressed="${gen.mode === "near"}">Near me</button><button data-mode="transit" aria-pressed="${gen.mode === "transit"}">Somewhere new</button></div>
       <span class="label">How can you get between invaders?</span>
-      <div class="modes"><span class="walkonly">🚶 Walking, plus:</span>${MODES.map(m => `<label><input type="checkbox" data-tmode="${m.k}" ${prefs.modes.includes(m.k) ? "checked" : ""}>${m.icon} ${m.label}</label>`).join("")}</div>
+      <p class="small" style="margin:0 0 8px">Walking is always included. Also use:</p>
+      <div class="modes">${MODES.map(m => `<label><input type="checkbox" data-tmode="${m.k}" ${prefs.modes.includes(m.k) ? "checked" : ""}>${m.label}</label>`).join("")}</div>
       <p class="small" style="margin:0 0 12px">Tick what you’re happy to use. Every leg then says which bus or train to catch, where from and where to get off. This also applies to suggested routes and ones you pick.</p>
       <label class="tog" style="margin-bottom:14px">Loop back to where I started<input type="checkbox" id="loopTog" ${prefs.loop ? "checked" : ""}></label>
       <div class="actions"><button class="btn primary" id="genGo">Generate route</button></div>
@@ -2131,7 +2274,7 @@ function offRoute() {
 }
 function remainingMinutes() {
   return nav.legs.reduce((s, l, i) => {
-    if (i === 0 && nav.tr) return s + Math.max(0, (nav.tr.itin.end - Date.now()) / 60000 || nav.tr.itin.min);
+    if (i === 0 && nav.tr) return s + nav.tr.itin.legs.slice(nav.tr.sub).reduce((m, x) => m + x.min + (x.k === "walk" ? 0 : WAIT_AVG), 0);
     const it = i > 0 && nav.route.tplan?.[`${nav.remaining[i - 1]}>${nav.remaining[i] || "home"}`];
     return s + (it ? it.min : l.duration / 60);
   }, 0) + nav.remaining.length * FIND_MIN;
@@ -2330,7 +2473,7 @@ function showIntro() {
     if (pg.invader) card.querySelector(".modal-ico").appendChild(drawInvader(document.createElement("canvas"), pg.invader === true ? "#e0218a" : pg.invader, {scale: 4, outline: null}));
     card.querySelectorAll(".ilg").forEach(sp => {
       const c = +sp.dataset.c;
-      sp.append(drawInvader(document.createElement("canvas"), S_COLOR[c], {scale: 3, outline: null}), ["Ready to flash", "Damaged", "Destroyed"][c]);
+      sp.append(drawInvader(document.createElement("canvas"), S_COLOR[c], {scale: 3, outline: null, glyph: GLYPHS[c]}), ["Ready to flash", "Damaged", "Destroyed"][c]);
     });
     $("#iSkip").onclick = done;
     if ($("#iBack")) $("#iBack").onclick = () => { i--; render(); };
@@ -2372,8 +2515,17 @@ function showInstall() {
 }
 /* "What's new" — shown once to people who used the app before this update.
    For a future update: change WHATS_NEW_ID and the list below, and everyone sees it once more. */
-const WHATS_NEW_ID = "2.6";
+const WHATS_NEW_ID = "2.7";
 const WHATS_NEW = [
+  ["👾", "Icons that show the state", "Damaged invaders look broken, destroyed ones are a crumpled heap, hidden ones are hollow, and ones you’ve flashed get a tick."],
+  ["🎯", "Filter by points", "In the menu, choose to see only invaders worth 10, 20, 30, 40, 50 or 100 points."],
+  ["🔢", "Clearer groups", "Grouped invaders now show two numbers: pink for ones still up and grey for destroyed."],
+  ["💾", "Save your routes", "Tap Save on any route to keep it. Find it again in Routes → Saved, where you can rename or delete it."],
+  ["↕️", "Smaller route panel", "Routes now cover less of the map. Swipe the panel down to shrink it, or up to see every stop."],
+  ["🚆", "Simpler transport list", "Pick buses, trains and more from a plain list in Routes → Make my own."],
+  ["⏱️", "Steadier travel times", "Times now allow an average 5 minute wait for each bus or train, instead of using live timetables."]
+];
+const WHATS_NEW_EARLIER = [
   ["🚌", "Buses, trains and more", "In Routes → Make my own, tick the transport you’re happy to use. Every leg tells you which bus or train to catch, where from and where to get off."],
   ["👀", "Walk-past alerts", "Walk near an invader you haven’t flashed and the app tells you, so you don’t miss it. Works while the app is open."],
   ["📷", "Photos on the wall", "Tap an invader, then Photos, to see what it looks like where it is."],
@@ -2384,11 +2536,14 @@ const WHATS_NEW = [
   ["🔆", "Keep the screen on", "A new switch in the menu stops your phone going to sleep while you hunt."]
 ];
 function showWhatsNew() {
+  const missed26 = store.get("whatsNewSeen", null) !== "2.6" && store.get("introSeen", false);
+  const li = ([i, h, s]) => `<li><span class="wi" aria-hidden="true">${i}</span><div><b>${h}</b><span>${s}</span></div></li>`;
   const card = openModal(`
     ${bigIcon("", "#1a1528")}
     <span class="wn-tag">NEW IN ${esc(window.APP_VERSION)}</span>
     <h3>What’s new in Invader Radar</h3>
-    <ul class="wn-list">${WHATS_NEW.map(([i, h, s]) => `<li><span class="wi" aria-hidden="true">${i}</span><div><b>${h}</b><span>${s}</span></div></li>`).join("")}</ul>
+    <ul class="wn-list">${WHATS_NEW.map(li).join("")}</ul>
+    ${missed26 ? `<p class="label" style="margin:0 0 4px">Also new recently</p><ul class="wn-list">${WHATS_NEW_EARLIER.map(li).join("")}</ul>` : ""}
     <div class="actions"><button class="btn primary" id="wnOk">Let’s go</button></div>`, () => store.set("whatsNewSeen", WHATS_NEW_ID));
   card.querySelector(".modal-ico").appendChild(drawInvader(document.createElement("canvas"), "#e0218a", {scale: 4, outline: null}));
   $("#wnOk").onclick = () => { store.set("whatsNewSeen", WHATS_NEW_ID); closeModal(); };
