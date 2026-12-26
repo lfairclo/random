@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.10.10";
+window.APP_VERSION = "2.11.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -99,6 +99,7 @@ window.addEventListener("unhandledrejection", function (e) { showFatal("Somethin
   --ink:#262626; --ink-2:#6b6b6b; --line:rgba(0,0,0,.09);
   --fill:rgba(0,0,0,.045); --fill-2:rgba(0,0,0,.075);
   --ink-btn:#262626; --on-ink-btn:#ffffff;
+  --cl-live:#e0218a; --cl-dead:#8b8a97;   /* map groups: a deeper pink, so the white numbers are readable */
   --amber:#f0a202; --slate:#8b8a97; --violet:#7a5af5; --apple:#007aff; --green:#34c759; --danger:#e5484d;
   --shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.08);
   --shadow-up:0 -1px 0 var(--line),0 -10px 30px rgba(0,0,0,.10);
@@ -224,6 +225,8 @@ html.kbup #dock:has(#results.open) #results{max-height:min(480px,calc(var(--vvb)
 .row .ico{width:30px;height:24px;flex:none;image-rendering:pixelated}
 .sect{padding:12px 18px 4px;font-size:12px;color:var(--ink-2);font-weight:600}
 .noresults{padding:14px 18px;font-size:14px;line-height:1.45;color:var(--ink-2)}
+.row .pin{width:22px;height:22px;margin:0 4px;flex:none;color:var(--ink-2)}
+#qstatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .noresults b{color:var(--ink);font-weight:600;word-break:break-all}
 
 /* ---------- side drawer ---------- */
@@ -346,11 +349,15 @@ body.areas-on .cl{opacity:.25!important;pointer-events:none}   /* let the route 
 .chips button.off{background:var(--fill);text-decoration:line-through;color:var(--ink-2)}
 .chips button.old{background:var(--fill-2)}
 
-/* ---------- map markers: a group is a circle with how many invaders are in it ---------- */
-.cl{display:grid;place-items:center;border-radius:50%;padding:0;font-family:var(--ui);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;
-  color:var(--pink);background:var(--charcoal);box-shadow:0 0 0 2px var(--ring),0 3px 10px rgba(0,0,0,.28);cursor:pointer;line-height:1;transition:transform .15s}
+/* ---------- map markers: a group shows two numbers, pink for invaders still up and grey for destroyed ---------- */
+.cl{display:grid;place-items:center;padding:0 6px;border-radius:7px;font-family:var(--pixel);font-weight:700;color:#fff;background:var(--cl-live);
+  box-shadow:0 0 0 3px rgba(255,255,255,.9),0 3px 10px rgba(0,0,0,.3);cursor:pointer;line-height:1;transition:transform .15s}
 .cl:hover{transform:scale(1.08)}
-.cl.mostly-gone{color:#b3b3b3}
+.cl.mostly-gone{background:var(--cl-dead)}
+.cl.split{display:flex;padding:0;overflow:hidden;background:var(--cl-dead)}
+.cl.split span{display:grid;place-items:center;height:100%;padding:0 7px}
+.cl-live{background:var(--cl-live)}
+.cl-dead{background:var(--cl-dead)}
 .stopm{width:24px;height:24px;padding:2px;background:#fff;color:#fff;font:400 10px var(--pixel);font-variant-numeric:tabular-nums;
   filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));pointer-events:none}
 .stopm > b{display:grid;place-items:center;width:100%;height:100%;background:var(--charcoal);font-weight:400;--s:2px}
@@ -541,9 +548,10 @@ html.rnd body.drawer-open #drawer{transform:none}
   </div>
   <div id="top">
     <div id="results" class="glass"></div>
+    <span id="qstatus" role="status"></span>
     <div id="searchbar" class="glass">
       <span class="brand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
-      <span id="qwrap"><input id="q" type="search" placeholder="Search an ID or city" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Search invaders and cities"><span class="qcur" aria-hidden="true"></span></span>
+      <span id="qwrap"><input id="q" type="search" placeholder="Search an ID, city or address" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search invaders, cities and addresses"><span class="qcur" aria-hidden="true"></span></span>
       <button id="qclear" aria-label="Clear search">✕</button>
       <button id="qcancel" type="button">Cancel</button>
       <button id="locate" aria-label="Show my location"><svg viewBox="0 0 24 24" id="locIcon"></svg></button>
@@ -909,10 +917,13 @@ function addSprites() {
     }
   }));
 }
+/* groups are only for far-out views: from zoom 8 (a whole city on a phone) every invader is on the map by itself,
+   drawn smaller the further out you are */
+const GROUP_MAX_ZOOM = 7, ICON_SIZE = ["interpolate", ["linear"], ["zoom"], 8, .45, 10, .58, 12, .7, 16, 1, 19, 1.35];
 function addLayers() {
   addSprites();
   const add = (id, src) => { if (!map.getSource(id)) map.addSource(id, src); };
-  add("inv", {type: "geojson", data: buildGeoJSON(), cluster: !focusIds, clusterMaxZoom: 12, clusterRadius: 72,
+  add("inv", {type: "geojson", data: buildGeoJSON(), cluster: !focusIds, clusterMaxZoom: GROUP_MAX_ZOOM, clusterRadius: 56,
     clusterProperties: {dead: ["+", ["case", ["==", ["get", "s"], 2], 1, 0]], live: ["+", ["case", ["any", ["==", ["get", "s"], 0], ["==", ["get", "s"], 1]], 1, 0]]}});
   add("acc", {type: "geojson", data: accuracyGeo()});
   add("area", {type: "geojson", data: areaGeo});
@@ -936,12 +947,12 @@ function addLayers() {
     map.addLayer({id: "inv", type: "symbol", source: "inv", filter: ["!", ["has", "point_count"]],
       layout: {"icon-image": ["concat", "inv-", ["to-string", ["get", "s"]], "-", ["to-string", ["get", "f"]]],
         "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["get", "k"],
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 12, .7, 16, 1, 19, 1.35]},
+        "icon-size": ICON_SIZE},
       paint: {"icon-opacity": focusIds ? ["case", ["in", ["get", "id"], ["literal", focusIds]], 1, .28] : 1}});
   }
   if (!map.getLayer("open")) map.addLayer({id: "open", type: "symbol", source: "open",
     layout: {"icon-image": openImage(), "icon-allow-overlap": true, "icon-ignore-placement": true,
-      "icon-size": ["interpolate", ["linear"], ["zoom"], 12, .7, 16, 1, 19, 1.35]}});
+      "icon-size": ICON_SIZE}});
   map.setFilter("inv", invFilter());
   resetClusters();
 }
@@ -979,6 +990,18 @@ function setFocus(ids) {
   map.removeLayer("inv"); map.removeSource("inv");
   addLayers();
 }
+/* Change the map style. MapLibre only swaps what differs between the two styles, and a new style doesn't list
+   the app's own layers, so it used to take the invaders, routes and location off the map for good. Hand them on. */
+const OWN_SOURCES = new Set(["inv", "acc", "area", "route", "sel", "open"]);
+function switchStyle(name) {
+  map.setStyle(STYLES[name].style, {transformStyle: (prev, next) => {
+    if (!prev) return next;
+    if (prefs.style !== name) return prev;   // another style was picked while this one was loading
+    return {...next,
+      sources: {...next.sources, ...Object.fromEntries(Object.entries(prev.sources).filter(([id]) => OWN_SOURCES.has(id)))},
+      layers: [...next.layers, ...prev.layers.filter(l => OWN_SOURCES.has(l.source))]};
+  }});
+}
 map.on("style.load", () => { addLayers(); drawStopMarkers(); });
 map.on("styleimagemissing", e => { if (e.id.startsWith("inv-")) addSprites(); });
 
@@ -996,26 +1019,34 @@ function updateClusters() {
     el.className = "cl";
     const n = p.point_count, dead = p.dead || 0, live = n - dead, size = Math.round(28 + Math.min(26, Math.log2(n) * 4));
     const fmt = k => k >= 1000 ? (k / 1000).toFixed(1) + "k" : k;
-    el.style.width = el.style.height = size + "px";
-    el.style.fontSize = (n >= 1000 ? 12 : n >= 100 ? 13 : 15) + "px";
-    el.textContent = fmt(n); if (!live) el.classList.add("mostly-gone");
-    el.setAttribute("aria-label", `${live} invaders still up${dead ? ` and ${dead} destroyed` : ""} here, zoom in`);
+    el.style.height = el.style.minWidth = size + "px";
+    el.style.fontSize = (n >= 1000 ? 11 : n >= 100 ? 12 : 14) + "px";
+    if (live && dead) { el.classList.add("split"); el.innerHTML = `<span class="cl-live">${fmt(live)}</span><span class="cl-dead">${fmt(dead)}</span>`; }
+    else { el.textContent = fmt(n); if (!live) el.classList.add("mostly-gone"); }
     el.addEventListener("click", async ev => {
       ev.stopPropagation();
-      /* the source can be gone (the map style is reloading) or unclustered; then just zoom in two steps */
+      /* fit the group's invaders on the screen. The source can be gone (the map style is reloading) or
+         unclustered; then just zoom in two steps */
       const src = map.getSource("inv");
-      let z = map.getZoom() + 1.7;
+      let cam = {center: f.geometry.coordinates, zoom: Math.min(map.getZoom() + 2, 18)};
       if (src && typeof src.getClusterExpansionZoom === "function") {
+        const ask = (fn, ...a) => new Promise((res, rej) => {   // MapLibre 3 takes a callback, 4 returns a promise
+          const r = src[fn](id, ...a, (err, x) => err ? rej(err) : res(x));
+          if (r && typeof r.then === "function") r.then(res, rej);
+        });
         try {
-          z = await new Promise((res, rej) => {
-            const r = src.getClusterExpansionZoom(id, (err, zz) => err ? rej(err) : res(zz));
-            if (r && typeof r.then === "function") r.then(res, rej);
-          });
-        } catch (e) { /* keep the fallback zoom */ }
+          const [z, leaves] = await Promise.all([ask("getClusterExpansionZoom"), ask("getClusterLeaves", n, 0)]);
+          const b = leaves.reduce((b, l) => b.extend(l.geometry.coordinates), new maplibregl.LngLatBounds());
+          const fit = map.cameraForBounds(b, {padding: 60, maxZoom: 15.5});
+          /* always go far enough in to split the group */
+          cam = fit && fit.zoom >= z ? {center: fit.center, zoom: fit.zoom} : {center: f.geometry.coordinates, zoom: Math.min(z + .3, 18)};
+        } catch (e) { /* keep the fallback */ }
       }
-      map.easeTo({center: f.geometry.coordinates, zoom: Math.min(z + .3, 18)});
+      map.easeTo(cam);
     });
     clusterMarkers.set(id, new maplibregl.Marker({element: el}).setLngLat(f.geometry.coordinates).addTo(map));
+    /* after adding it: MapLibre puts its own label on markers */
+    el.setAttribute("aria-label", `${live} invaders still up${dead ? ` and ${dead} destroyed` : ""} here, zoom in`);
   }
   for (const [id, m] of clusterMarkers) if (!seen.has(id)) { m.remove(); clusterMarkers.delete(id); }
 }
@@ -1025,6 +1056,11 @@ map.on("idle", updateClusters);
 map.on("sourcedata", e => { if (e.sourceId === "inv" && e.isSourceLoaded) updateClusters(); });
 
 map.on("click", "inv", e => {
+  /* zoomed out, icons pile up: if the tap lands on several, zoom in there instead of picking one at random */
+  const {x, y} = e.point, z = map.getZoom();
+  if (z < 12 && !focusIds && new Set(map.queryRenderedFeatures([[x - 10, y - 10], [x + 10, y + 10]], {layers: ["inv"]}).map(f => f.properties.id)).size > 2) {
+    map.easeTo({center: e.lngLat, zoom: Math.min(z + 2, 13)}); return;
+  }
   const v = BY_ID.get(e.features[0].properties.id);
   if (selecting) toggleSelect(v); else openInvader(v, false);
 });
@@ -1413,6 +1449,7 @@ function openSettings() {
       <a href="https://pnote.eu/projects/invaders/" target="_blank" rel="noopener">pnote.eu map</a> via the
       <a href="https://github.com/goguelnikov/SpaceInvaders" target="_blank" rel="noopener">Space Invaders World Database</a>.
       Walking directions © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (FOSSGIS routing).
+      Address search by <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a>.
       Bus and train times from <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous and its data sources</a>.
       Made by <a href="https://github.com/lfairclo" target="_blank" rel="noopener">lfairclo</a>.
       Not affiliated with Invader or Flash Invaders. Your flashed list is saved on this device. Version ${window.APP_VERSION}.</p>
@@ -1424,7 +1461,7 @@ function openSettings() {
   sheet.querySelectorAll("[data-style]").forEach(b => b.onclick = () => {
     if (prefs.style === b.dataset.style) return;
     prefs.style = b.dataset.style; savePrefs();
-    resetClusters(); map.setStyle(STYLES[prefs.style].style);
+    switchStyle(prefs.style);
     sheet.querySelectorAll("[data-style]").forEach(x => x.setAttribute("aria-pressed", x === b));
   });
   $("#tDes").onchange = e => { prefs.hideDestroyed = e.target.checked; savePrefs(); refreshData(); };
@@ -1680,8 +1717,65 @@ if (window.visualViewport) {
   };
   vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); fit();
 }
+/* Addresses come from Photon (photon.komoot.io, OpenStreetMap data), which is made for looking things up as you
+   type. It gets the text typed and roughly where the map is, so nearer matches come first; never your location. */
+const addr = {q: "", state: "", list: [], timer: 0, ctl: null, enter: false};
+let addrPin = null;
+const looksLikeId = raw => { const m = raw.toUpperCase().match(/^([A-Z]+)[\s_-]*\d*$/); return !!m && cities.some(c => c.code === m[1]); };
+function clearAddrPin() { addrPin?.remove(); addrPin = null; }
+function stopAddresses() { clearTimeout(addr.timer); addr.ctl?.abort(); Object.assign(addr, {q: "", state: "", list: [], ctl: null, enter: false}); $("#qstatus").textContent = ""; }
+function lookUpAddresses(raw) {
+  if (raw.length < 3 || looksLikeId(raw)) { stopAddresses(); return; }
+  if (addr.q === raw) return;   // already looking, or already have the answer
+  stopAddresses(); Object.assign(addr, {q: raw, state: "busy"});
+  addr.timer = setTimeout(async () => {
+    const ctl = addr.ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+    let next;
+    try {
+      const c = map.getCenter().wrap(), qs = new URLSearchParams({q: raw, limit: 6, lat: c.lat.toFixed(2), lon: c.lng.toFixed(2), zoom: Math.max(4, Math.min(16, Math.round(map.getZoom())))});
+      const r = await fetch(`https://photon.komoot.io/api/?${qs}`, {signal: ctl.signal});
+      if (!r.ok) throw new Error(r.status);
+      next = {state: "done", list: ((await r.json()).features || []).map(readAddress).filter(Boolean)};
+    } catch { next = {state: "failed", list: []}; }
+    clearTimeout(t);
+    if (addr.ctl !== ctl) return;                          // typed something else since
+    Object.assign(addr, next);
+    $("#qstatus").textContent = next.state === "failed" ? "Couldn’t look up addresses" : `${next.list.length} address${next.list.length === 1 ? "" : "es"} found`;
+    if (!results.classList.contains("open")) return;
+    renderResults();
+    if (addr.enter && addr.list.length) results.querySelector("[data-addr]")?.click();
+    addr.enter = false;
+  }, 350);
+}
+function readAddress(f) {
+  const p = f.properties || {}, [lng, lat] = f.geometry?.coordinates || [];
+  if (!isFinite(lat) || !isFinite(lng) || ["country", "state", "county"].includes(p.type)) return null;
+  const street = [p.housenumber, p.street].filter(Boolean).join(" "), title = p.name || street || p.city || p.postcode;
+  if (!title || (p.type === "city" && cities.some(c => c.name.toLowerCase() === title.toLowerCase()))) return null;   // already listed under Cities
+  const town = [p.postcode, p.city || p.county].filter(Boolean).join(" ");
+  return {title, sub: [...new Set([street, p.district, town, p.country])].filter(x => x && x !== title).join(", "), lat, lng, extent: p.extent};
+}
+function goToAddress(a) {
+  closeSheet(); clearAddrPin();
+  const el = Object.assign(document.createElement("div"), {innerHTML: `<svg width="30" height="40" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 1.5C7.5 1.5 1.5 7.4 1.5 14.8 1.5 24.6 15 38 15 38s13.5-13.4 13.5-23.2C28.5 7.4 22.5 1.5 15 1.5z" fill="#e5484d" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14.8" r="4.8" fill="#fff"/></svg>`});
+  el.id = "addrPin"; el.style.cssText = "pointer-events:none;height:40px;z-index:2";
+  addrPin = new maplibregl.Marker({element: el, anchor: "bottom"}).setLngLat([a.lng, a.lat]).addTo(map);
+  el.setAttribute("role", "img"); el.setAttribute("aria-label", a.title);
+  /* a street or a park has a size: fit it. A single address gets a close-up that still shows what's around */
+  if (a.extent?.length === 4) map.fitBounds([[a.extent[0], a.extent[3]], [a.extent[2], a.extent[1]]], {padding: 60, maxZoom: 16, duration: 1600});
+  else map.flyTo({center: [a.lng, a.lat], zoom: 15, duration: 1600});
+}
+function addressResults() {
+  if (!addr.state) return "";
+  const pin = `<svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s7-6.3 7-11.7a7 7 0 1 0-14 0c0 5.4 7 11.7 7 11.7z"/><circle cx="12" cy="9.8" r="2.4"/></svg>`;
+  const sect = `<div class="sect">Addresses</div>`;
+  if (addr.state === "busy") return sect + `<div class="noresults">Looking up addresses…</div>`;
+  if (addr.state === "failed") return sect + `<button class="row" data-retry><span class="t"><b>Couldn’t look up addresses</b><small>Check your connection, then tap to try again</small></span></button>`;
+  return addr.list.length ? sect + addr.list.map((a, i) => `<button class="row" data-addr="${i}">${pin}<span class="t"><b>${esc(a.title)}</b>${a.sub ? `<small>${esc(a.sub)}</small>` : ""}</span></button>`).join("") : "";
+}
 function renderResults() {
   const raw = q.value.trim();
+  lookUpAddresses(raw);
   qclear.style.display = raw ? "block" : "none";
   const cityRow = c => `<button class="row" data-city="${esc(c.name)}"><span class="t"><b>${esc(c.name)}</b></span><span class="n">${c.count}</span></button>`;
   let html = "";
@@ -1704,7 +1798,8 @@ function renderResults() {
     if (cs.length) html += `<div class="sect">Cities</div>` + cs.map(cityRow).join("");
     if (ids.length) html += `<div class="sect">Invaders</div>` + ids.map(invRow).join("");
     if (hints.length) html += `<div class="sect">Places</div>` + hints.map(invRow).join("");
-    if (!html) html = `<div class="noresults">No invaders or cities match “<b>${esc(raw)}</b>”. Try an ID like PA_1234 or a city name.</div>`;
+    html += addressResults();
+    if (!html) html = `<div class="noresults">Nothing matches “<b>${esc(raw)}</b>”. Try an ID like PA_1234, a city, or a street with its city.</div>`;
   }
   results.innerHTML = html;
   results.querySelectorAll("[data-ico]").forEach(s => s.replaceWith(Object.assign(spriteCanvas(BY_ID.get(s.dataset.ico), 2), {className: "ico"})));
@@ -1714,16 +1809,22 @@ q.addEventListener("focus", renderResults);
 if (window.visualViewport) q.addEventListener("focus", () => [100, 400, 800].forEach(t => setTimeout(() => visualViewport.dispatchEvent(new Event("resize")), t)));
 q.addEventListener("input", renderResults);
 q.addEventListener("keydown", e => {
-  if (e.key === "Enter") results.querySelector(".row")?.click();
+  if (e.key === "Enter") {
+    const first = results.querySelector(".row");
+    if (first) first.click(); else if (addr.state === "busy") addr.enter = true;   // go there as soon as it's found
+  }
   if (e.key === "Escape") { q.blur(); results.classList.remove("open"); }
 });
-qclear.onclick = () => { q.value = ""; q.focus(); renderResults(); };
+qclear.onclick = () => { q.value = ""; clearAddrPin(); q.focus(); renderResults(); };
 /* keep the keyboard up when tapping clear, so the bar doesn't jump under the finger */
 qclear.addEventListener("pointerdown", e => e.preventDefault());
-$("#qcancel").onclick = () => { q.value = ""; qclear.style.display = "none"; results.classList.remove("open"); q.blur(); };
+$("#qcancel").onclick = () => { q.value = ""; clearAddrPin(); stopAddresses(); qclear.style.display = "none"; results.classList.remove("open"); q.blur(); };
 results.addEventListener("click", e => {
   const b = e.target.closest(".row"); if (!b) return;
+  if ("retry" in b.dataset) { stopAddresses(); renderResults(); return; }
   results.classList.remove("open"); q.blur();
+  if (b.dataset.addr) { const a = addr.list[+b.dataset.addr]; q.value = a.title; addr.q = a.title; goToAddress(a); qclear.style.display = "block"; return; }
+  clearAddrPin();
   if (b.dataset.id) { q.value = b.dataset.id; openInvader(BY_ID.get(b.dataset.id)); }
   else { const c = cities.find(c => c.name === b.dataset.city); q.value = c.name; closeSheet(); map.fitBounds(c.bounds, {padding: 60, maxZoom: 15.5, duration: 1600}); }
   qclear.style.display = "block";
@@ -2957,8 +3058,14 @@ function showInstall() {
 }
 /* "What's new" — shown once to people who used the app before this update.
    For a future update: change WHATS_NEW_ID and the list below, and everyone sees it once more. */
-const WHATS_NEW_ID = "2.10";
+const WHATS_NEW_ID = "2.11";
 const WHATS_NEW = [
+  ["📍", "Search for an address", "Type a street, address or place into the search bar to jump there and see the invaders around it."],
+  ["👾", "Invaders sooner, groups later", "A whole city now shows its invaders one by one. Groups are only for zoomed-out views, and tapping one fits all its invaders on the screen."],
+  ["🔢", "Two numbers on groups again", "Pink for invaders still up, grey for destroyed."],
+  ["🗺️", "Map styles keep your invaders", "Changing between Streets, Light, Dark and Satellite no longer makes them disappear."]
+];
+const WHATS_NEW_210 = [
   [`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`, "Search at the bottom", "The search bar, your location button and the Nearby and Routes buttons now sit at the bottom, in easy reach of your thumb."],
   [`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 16h11"/></svg>`, "A new side menu", "Tap the button in the top-left corner for your progress, saved routes, importing, settings and help, all in one list."],
   [`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 20.5 12 16l7.5 4.5z"/></svg>`, "Simpler invader panel", "One big button to mark an invader as flashed, with Directions, Photos and Copy location underneath."],
@@ -2985,14 +3092,16 @@ const WHATS_NEW_28 = [
   ["⏱️", "Steadier travel times", "Times now allow an average 5 minute wait for each bus or train, instead of using live timetables."]
 ];
 function showWhatsNew() {
-  const missed28 = store.get("whatsNewSeen", null) !== "2.8" && store.get("introSeen", false);
+  const seen = store.get("whatsNewSeen", null), missed210 = seen !== "2.10";
+  const missed28 = missed210 && seen !== "2.8" && store.get("introSeen", false);
   const li = ([i, h, s]) => `<li><span class="wi" aria-hidden="true">${i}</span><div><b>${h}</b><span>${s}</span></div></li>`;
   const card = openModal(`
     ${bigIcon("")}
     <span class="wn-tag">NEW IN ${esc(window.APP_VERSION)}</span>
     <h3>What’s new in Invader Radar</h3>
     <ul class="wn-list">${WHATS_NEW.map(li).join("")}</ul>
-    <p class="label" style="margin:0 0 4px">Better suggested routes</p><ul class="wn-list">${WHATS_NEW_ROUTES.map(li).join("")}</ul>
+    ${missed210 ? `<p class="label" style="margin:0 0 4px">A new look</p><ul class="wn-list">${WHATS_NEW_210.map(li).join("")}</ul>
+    <p class="label" style="margin:0 0 4px">Better suggested routes</p><ul class="wn-list">${WHATS_NEW_ROUTES.map(li).join("")}</ul>` : ""}
     ${missed28 ? `<p class="label" style="margin:0 0 4px">Also new recently</p><ul class="wn-list">${WHATS_NEW_28.map(li).join("")}</ul>` : ""}
     <div class="actions"><button class="btn primary" id="wnOk">Let’s go</button></div>`, () => store.set("whatsNewSeen", WHATS_NEW_ID));
   card.querySelector(".modal-ico").appendChild(drawInvader(document.createElement("canvas"), S_COLOR[0], {scale: 4, outline: null}));
