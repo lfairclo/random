@@ -1751,7 +1751,7 @@ function readAddress(f) {
   const p = f.properties || {}, [lng, lat] = f.geometry?.coordinates || [];
   if (!isFinite(lat) || !isFinite(lng) || ["country", "state", "county"].includes(p.type)) return null;
   const street = [p.housenumber, p.street].filter(Boolean).join(" "), title = p.name || street || p.city || p.postcode;
-  if (!title || (p.type === "city" && cities.some(c => c.name.toLowerCase() === title.toLowerCase()))) return null;   // already listed under Cities
+  if (!title || ((p.type || p.osm_value) === "city" && cities.some(c => c.name.toLowerCase() === title.toLowerCase()))) return null;   // already listed under Cities
   const town = [p.postcode, p.city || p.county].filter(Boolean).join(" ");
   return {title, sub: [...new Set([street, p.district, town, p.country])].filter(x => x && x !== title).join(", "), lat, lng, extent: p.extent};
 }
