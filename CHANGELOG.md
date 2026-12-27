@@ -12,6 +12,7 @@ Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https:
 - **Groups break up much earlier.** Every invader is shown by itself from zoom 8, about a whole city on a phone. Before, that started at zoom 13. Icons get smaller as you zoom out.
 - **Groups show two numbers again**, as in 2.8.0: pink for invaders still up, grey for destroyed.
 - Tapping a group fits all of its invaders on the screen.
+- What's new no longer opens by itself after an update. It's in the menu when you want it.
 - Tapping a spot where several icons overlap zooms in there instead of opening one of them at random.
 
 ### Fixed

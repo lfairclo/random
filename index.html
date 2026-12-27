@@ -3056,9 +3056,7 @@ function showInstall() {
     <div class="actions"><button class="btn primary" id="mOk">Done</button></div>`, () => store.set("installSeen", true));
   $("#mOk").onclick = () => { store.set("installSeen", true); closeModal(); };
 }
-/* "What's new" — shown once to people who used the app before this update.
-   For a future update: change WHATS_NEW_ID and the list below, and everyone sees it once more. */
-const WHATS_NEW_ID = "2.11";
+/* "What's new" — only opens from the menu, never by itself. For a future update: add to the top of this list. */
 const WHATS_NEW = [
   ["📍", "Search for an address", "Type a street, address or place into the search bar to jump there and see the invaders around it."],
   ["👾", "Invaders sooner, groups later", "A whole city now shows its invaders one by one. Groups are only for zoomed-out views, and tapping one fits all its invaders on the screen."],
@@ -3092,23 +3090,20 @@ const WHATS_NEW_28 = [
   ["⏱️", "Steadier travel times", "Times now allow an average 5 minute wait for each bus or train, instead of using live timetables."]
 ];
 function showWhatsNew() {
-  const seen = store.get("whatsNewSeen", null), missed210 = seen !== "2.10";
-  const missed28 = missed210 && seen !== "2.8" && store.get("introSeen", false);
   const li = ([i, h, s]) => `<li><span class="wi" aria-hidden="true">${i}</span><div><b>${h}</b><span>${s}</span></div></li>`;
   const card = openModal(`
     ${bigIcon("")}
     <span class="wn-tag">NEW IN ${esc(window.APP_VERSION)}</span>
     <h3>What’s new in Invader Radar</h3>
     <ul class="wn-list">${WHATS_NEW.map(li).join("")}</ul>
-    ${missed210 ? `<p class="label" style="margin:0 0 4px">A new look</p><ul class="wn-list">${WHATS_NEW_210.map(li).join("")}</ul>
-    <p class="label" style="margin:0 0 4px">Better suggested routes</p><ul class="wn-list">${WHATS_NEW_ROUTES.map(li).join("")}</ul>` : ""}
-    ${missed28 ? `<p class="label" style="margin:0 0 4px">Also new recently</p><ul class="wn-list">${WHATS_NEW_28.map(li).join("")}</ul>` : ""}
-    <div class="actions"><button class="btn primary" id="wnOk">Let’s go</button></div>`, () => store.set("whatsNewSeen", WHATS_NEW_ID));
+    <p class="label" style="margin:0 0 4px">A new look</p><ul class="wn-list">${WHATS_NEW_210.map(li).join("")}</ul>
+    <p class="label" style="margin:0 0 4px">Better suggested routes</p><ul class="wn-list">${WHATS_NEW_ROUTES.map(li).join("")}</ul>
+    <p class="label" style="margin:0 0 4px">Also new recently</p><ul class="wn-list">${WHATS_NEW_28.map(li).join("")}</ul>
+    <div class="actions"><button class="btn primary" id="wnOk">Let’s go</button></div>`);
   card.querySelector(".modal-ico").appendChild(drawInvader(document.createElement("canvas"), S_COLOR[0], {scale: 4, outline: null}));
-  $("#wnOk").onclick = () => { store.set("whatsNewSeen", WHATS_NEW_ID); closeModal(); };
+  $("#wnOk").onclick = closeModal;
 }
-if (!store.get("introSeen", false)) { store.set("whatsNewSeen", WHATS_NEW_ID); setTimeout(showIntro, 700); }   // brand new: the intro covers it
-else if (store.get("whatsNewSeen", null) !== WHATS_NEW_ID) setTimeout(showWhatsNew, 900);
+if (!store.get("introSeen", false)) setTimeout(showIntro, 700);   // first run only
 
 /* ================= resume a route after an update or reopening ================= */
 const savedNav = store.get("nav", null);
