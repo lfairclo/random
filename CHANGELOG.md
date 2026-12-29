@@ -2,6 +2,15 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.12.0 (29 December 2026)
+
+### Added
+- **Choose where a route you pick starts.** When you pick invaders on the map, start where you are, at the best invader (the one that makes the shortest route), or at one you tap.
+- **Driving.** Any route can switch between "Walk & transport" and "Drive", on the route itself or in Make my own. Driving routes have their own directions, allow about 3 minutes to park after each drive, and open in Google Maps or Apple Maps as driving routes. Times don't include traffic.
+
+### Changed
+- If your location isn't available, a route you pick starts at the best invader instead of the one furthest west.
+
 ## 2.11.0 (26 December 2026)
 
 ### Added
