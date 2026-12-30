@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.12.0";
+window.APP_VERSION = "2.13.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -451,6 +451,14 @@ body.areas-on .cl{opacity:.25!important;pointer-events:none}   /* let the route 
 #passby p{margin:2px 0 0;font-size:13px;color:var(--ink-2)}
 #passby .pb-x{margin-left:auto;width:28px;height:28px;border-radius:50%;background:var(--fill-2);flex:none;align-self:flex-start}
 #passby .actions{margin-top:12px}
+/* photos of an invader */
+.ph-main{border-radius:var(--r-md);overflow:hidden;background:var(--fill);aspect-ratio:4/3;display:grid;place-items:center}
+.ph-main a{display:block;width:100%;height:100%}
+.ph-main img{display:block;width:100%;height:100%;object-fit:contain}
+.ph-main p{margin:0;padding:0 24px;text-align:center;font-size:14px;color:var(--ink-2)}
+.ph-close{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:14px;color:var(--ink-2)}
+.ph-close[hidden]{display:none}
+.ph-close img{width:88px;height:88px;object-fit:contain;border-radius:12px;background:var(--fill)}
 /* what's new */
 .wn-list{list-style:none;margin:0 0 16px;padding:0}
 #modal .wn-list li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35}
@@ -1229,7 +1237,7 @@ function openInvader(v, fly = true) {
     </div>
     <div class="acts">
       <a class="act" href="${dirLink(v)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 20.5 12 16l7.5 4.5z"/></svg>Directions</a>
-      <a class="act" id="photoBtn" href="${igTagLink(v)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8.5 6l1.5-2.5h4L15.5 6"/></svg>Photos</a>
+      <button class="act" id="photoBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8.5 6l1.5-2.5h4L15.5 6"/></svg>Photos</button>
       <button class="act" id="copyBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy location</button>
     </div>`, {id: v.id});
   $("#shIco").appendChild(spriteCanvas(v, 5));
@@ -1249,6 +1257,7 @@ function openInvader(v, fly = true) {
     setTimeout(() => drawInvader(c, S_COLOR[v.s], {scale: 5, outline: null, glyph: BURST[1]}), 80);
     setTimeout(done, 160);
   };
+  $("#photoBtn").onclick = () => openPhotos(v);
   $("#copyBtn").onclick = async () => {
     toast(await copyText(`${v.lat.toFixed(6)}, ${v.lng.toFixed(6)}`) ? `Copied ${v.id}’s location` : "Couldn’t copy. Try again.");
   };
@@ -1262,9 +1271,49 @@ async function copyText(text) {
     const ok = document.execCommand("copy"); ta.remove(); return ok;
   } catch { return false; }
 }
-/* photos of a mosaic in place: flashers tag their posts with the invader's name, e.g. #pa_01.
-   Instagram can't be embedded or read from another site, so this opens the hashtag page
-   (in the Instagram app on phones that have it). */
+/* photos: a street view and a close-up of each mosaic, loaded from Invader Spotter only when asked for.
+   photos.json holds the links (scripts/build_photos.py makes it); the pictures themselves aren't copied. */
+const SPOTTER = "https://www.invader-spotter.art/";
+let photoList = null;
+function loadPhotoList() {
+  photoList = photoList || fetch("photos.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .catch(e => { photoList = null; throw e; });   // try again next time
+  return photoList;
+}
+async function openPhotos(v) {
+  const card = openModal(`
+    <h3 style="margin:0 0 12px"><span class="px">${esc(v.id)}</span> <small style="font-weight:500;color:var(--ink-2)">${esc(v.city)}</small></h3>
+    <div class="ph-main" id="phMain"><p role="status">Loading photo…</p></div>
+    <div class="ph-close" id="phClose" hidden></div>
+    <p class="small" id="phCredit" style="margin:10px 0 14px" hidden>Photos from <a href="${SPOTTER}" target="_blank" rel="noopener">Invader Spotter</a> and its contributors.${v.s === 2 ? " This mosaic has been destroyed, so it won’t look like this now." : ""}</p>
+    <div class="actions" style="margin-top:14px"><a class="btn ghost" href="${igTagLink(v)}" target="_blank" rel="noopener">Instagram</a><button class="btn primary" id="phDone">Done</button></div>`);
+  $("#phDone").onclick = closeModal;
+  const main = card.querySelector("#phMain"), close = card.querySelector("#phClose"), credit = card.querySelector("#phCredit");
+  const say = t => { main.innerHTML = `<p role="status">${t}</p>`; };
+  let pics;
+  try { pics = (await loadPhotoList())[v.id]; }
+  catch { if (main.isConnected) say("Couldn’t load the photos. Check your connection and try again."); return; }
+  if (!main.isConnected) return;   // closed, or another invader opened meanwhile
+  const show = (path, alt) => new Promise((res, rej) => {
+    if (!path) { rej(); return; }
+    const img = new Image(); img.alt = alt; img.decoding = "async";
+    const t = setTimeout(rej, 20000);
+    img.onload = () => { clearTimeout(t); res(img); }; img.onerror = () => { clearTimeout(t); rej(); };
+    img.src = SPOTTER + path.split("/").map(encodeURIComponent).join("/");
+  });
+  const small = show(pics?.[0], `Close-up of ${v.id}`), big = show(pics?.[1], `${v.id} in the street`);
+  let anyShown = false;
+  const smallDone = small.then(img => { close.append(img, Object.assign(document.createElement("span"), {textContent: "Close-up"})); close.hidden = credit.hidden = false; anyShown = true; }, () => {});
+  try {
+    const img = await big, a = Object.assign(document.createElement("a"), {href: img.src, target: "_blank", rel: "noopener", title: "Open full size"});
+    a.append(img); main.replaceChildren(a); credit.hidden = false;
+  } catch {
+    await smallDone;
+    if (anyShown) main.remove(); else say("There’s no photo of this one to show yet. Try Instagram.");
+  }
+}
+/* flashers also tag Instagram posts with the invader's name, e.g. #pa_01. Instagram can't be embedded or read
+   from another site, so this opens the hashtag page (in the Instagram app on phones that have it). */
 const igTagLink = v => `https://www.instagram.com/explore/tags/${encodeURIComponent(v.id.toLowerCase().replace(/[^a-z0-9_]/g, ""))}/`;
 
 /* ================= location & the blue dot ================= */
@@ -1453,6 +1502,7 @@ function openSettings() {
       <a href="https://github.com/goguelnikov/SpaceInvaders" target="_blank" rel="noopener">Space Invaders World Database</a>.
       Walking and driving directions © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (FOSSGIS routing).
       Address search by <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a>.
+      Photos from <a href="https://www.invader-spotter.art/" target="_blank" rel="noopener">Invader Spotter</a> and its contributors.
       Bus and train times from <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous and its data sources</a>.
       Made by <a href="https://github.com/lfairclo" target="_blank" rel="noopener">lfairclo</a>.
       Not affiliated with Invader or Flash Invaders. Your flashed list is saved on this device. Version ${window.APP_VERSION}.</p>
@@ -3148,6 +3198,7 @@ function showInstall() {
 }
 /* "What's new" — only opens from the menu, never by itself. For a future update: add to the top of this list. */
 const WHATS_NEW = [
+  ["📷", "Real photos", "Tap an invader, then Photos, to see it in the street and close up. Pictures come from Invader Spotter."],
   ["🚩", "Start at an invader", "When you pick your own invaders, start where you are, at the best invader for a short route, or at one you choose."],
   ["🚗", "Driving routes", "Switch any route between walking and driving, with driving directions and time to park."],
   ["📍", "Search for an address", "Type a street, address or place into the search bar to jump there and see the invaders around it."],

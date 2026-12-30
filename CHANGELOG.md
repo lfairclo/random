@@ -2,6 +2,11 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.13.0 (29 December 2026)
+
+### Added
+- **Photos of each invader.** Photos now shows the mosaic in the street and a close-up, instead of opening Instagram (which is still one tap away). The pictures load from [Invader Spotter](https://www.invader-spotter.art/) when you ask for them and aren't copied here. `photos.json` holds the links, taken from [space-invaders-db](https://github.com/jojosh1er/space-invaders-db); run `scripts/build_photos.py` to refresh it.
+
 ## 2.12.0 (29 December 2026)
 
 ### Added
