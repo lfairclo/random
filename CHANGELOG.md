@@ -2,6 +2,12 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.14.0 (29 December 2026)
+
+### Added
+- **Traffic.** Driving times and directions now use [Mapbox](https://www.mapbox.com), including traffic. Each part of a route uses the traffic at the time you'd get there, counting your stops. If Mapbox can't be reached, routes still work without traffic and say so. Each device can make up to 2,000 traffic requests a month, to stay inside Mapbox's free allowance.
+- **Leaving time.** On a driving route, leave now or pick a day and time, in the local time where the route is. Walking, buses and trains don't use it.
+
 ## 2.13.0 (29 December 2026)
 
 ### Added

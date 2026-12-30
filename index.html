@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.13.0";
+window.APP_VERSION = "2.14.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -1500,7 +1500,8 @@ function openSettings() {
       ${INV.length.toLocaleString()} mosaics in ${cities.length} places, from the community-built
       <a href="https://pnote.eu/projects/invaders/" target="_blank" rel="noopener">pnote.eu map</a> via the
       <a href="https://github.com/goguelnikov/SpaceInvaders" target="_blank" rel="noopener">Space Invaders World Database</a>.
-      Walking and driving directions © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (FOSSGIS routing).
+      Driving directions and traffic © <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+      Walking directions, and driving when Mapbox can’t be reached, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (FOSSGIS routing).
       Address search by <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a>.
       Photos from <a href="https://www.invader-spotter.art/" target="_blank" rel="noopener">Invader Spotter</a> and its contributors.
       Bus and train times from <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous and its data sources</a>.
@@ -2007,8 +2008,57 @@ function densityMap(cands, r = 400) {
   return m;
 }
 
+/* ---------- driving with traffic (Mapbox) ----------
+   A public token: it can only ask for maps and directions, and only works from this site's address. */
+const MAPBOX_TOKEN = "pk.eyJ1IjoibGZhaXJvd2wxMiIsImEiOiJjbXk5aTczYWkwbDZmMnhvM2N3OW1yNzFrIn0.ZLiFEz8TpYTHTXsNfh7JIQ";
+const TRAFFIC_LEGS = 4;       // legs per request, so later drives use the traffic at the time you'd reach them
+const TRAFFIC_MAX = 2000;     // requests a month on one device; the whole site gets 100,000 a month free
+/* counts this month's requests, and says no once this device has used its share */
+function useTraffic() {
+  const month = new Date().toISOString().slice(0, 7), u = store.get("trafficUse", null);
+  const n = u?.month === month ? u.n : 0;
+  if (n >= TRAFFIC_MAX) return false;
+  store.set("trafficUse", {month, n: n + 1});
+  return true;
+}
+let mbDownAt = 0;
+const localISO = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60e3).toISOString().slice(0, 16);   // "2026-12-30T08:30"
+/* a leaving time that has passed counts as leaving now */
+const goodLeave = at => (typeof at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(at) && at > localISO(Date.now()) ? at : null);
+/* leaveAt is the clock time where the route is (no time zone), or null to leave now. Null if Mapbox can't answer. */
+async function fetchTraffic(points, leaveAt) {
+  if (Date.now() - mbDownAt < 60e3) return null;
+  const legs = [], coords = []; let distance = 0, duration = 0, gone = 0;   // gone = minutes since leaving, stops included
+  for (let i = 0; i < points.length - 1; i += TRAFFIC_LEGS) {
+    if (!useTraffic()) return null;
+    const chunk = points.slice(i, i + TRAFFIC_LEGS + 1);
+    const qs = new URLSearchParams({geometries: "geojson", overview: "full", steps: "true", access_token: MAPBOX_TOKEN});
+    if (leaveAt) qs.set("depart_at", new Date(Date.parse(leaveAt + "Z") + gone * 60e3).toISOString().slice(0, 16));
+    else if (gone) qs.set("depart_at", new Date(Date.now() + gone * 60e3).toISOString().slice(0, 19) + "Z");
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(`https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${chunk.map(p => p.lng.toFixed(6) + "," + p.lat.toFixed(6)).join(";")}?${qs}`, {signal: ctl.signal});
+      const j = await r.json();
+      if (j.code !== "Ok") {
+        if ([401, 403, 429].includes(r.status) || r.status >= 500) mbDownAt = Date.now();
+        throw new Error(j.code || j.message || "HTTP " + r.status);
+      }
+      const rt = j.routes[0];
+      coords.push(...(coords.length ? rt.geometry.coordinates.slice(1) : rt.geometry.coordinates));
+      rt.legs.forEach(l => { legs.push(cleanLeg(l)); gone += l.duration / 60 + parkMin(l.distance, "car") + FIND_MIN; });
+      distance += rt.distance; duration += rt.duration;
+    } catch (e) { console.warn("Mapbox", e); return null; }
+    finally { clearTimeout(t); }
+  }
+  return {coords, legs, distance, duration, exact: true, traffic: true};
+}
+const cleanLeg = l => ({distance: l.distance, duration: l.duration,
+  coords: l.steps.flatMap((s, k) => (s.geometry?.coordinates || []).slice(k ? 1 : 0)),
+  steps: l.steps.map(s => ({name: s.name, type: s.maneuver.type, mod: s.maneuver.modifier || "", loc: s.maneuver.location, b: s.maneuver.bearing_after, exit: s.maneuver.exit || 0, dist: s.distance}))});
+
 /* walking or driving directions from the FOSSGIS OSRM server (OpenStreetMap data); straight lines if it can't be reached */
-async function fetchWalk(points, travel = "walk") {
+async function fetchWalk(points, travel = "walk", leaveAt = null) {
+  if (travel === "car") { const w = await fetchTraffic(points, leaveAt); if (w) return w; }   // otherwise carry on without traffic
   const mpm = travel === "car" ? DRIVE_MPM : WALK_MPM;
   const legs = [], coords = []; let distance = 0, duration = 0, exact = true;
   for (let i = 0; i < points.length - 1; i += 39) {
@@ -2021,9 +2071,7 @@ async function fetchWalk(points, travel = "walk") {
       if (j.code !== "Ok") throw new Error(j.code);
       const rt = j.routes[0];
       coords.push(...(coords.length ? rt.geometry.coordinates.slice(1) : rt.geometry.coordinates));
-      rt.legs.forEach(l => legs.push({distance: l.distance, duration: l.duration,
-        coords: l.steps.flatMap((s, k) => (s.geometry?.coordinates || []).slice(k ? 1 : 0)),
-        steps: l.steps.map(s => ({name: s.name, type: s.maneuver.type, mod: s.maneuver.modifier || "", loc: s.maneuver.location, b: s.maneuver.bearing_after, exit: s.maneuver.exit || 0, dist: s.distance}))}));
+      rt.legs.forEach(l => legs.push(cleanLeg(l)));
       distance += rt.distance; duration += rt.duration;
     } catch {
       exact = false;
@@ -2394,7 +2442,8 @@ async function previewRoute(route) {
   const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.lng, p.lat]));
   map.fitBounds(b, {padding: {top: 90, bottom: Math.round(innerHeight * .5), left: 40, right: 70}, maxZoom: 16.5, duration: 900});
   renderRouteSheet(route, true);
-  const w = await fetchWalk(pts, route.travel);
+  leaveAt = goodLeave(leaveAt);
+  const w = await fetchWalk(pts, route.travel, leaveAt);
   if (current !== route) return;
   route.walk = w;
   const n = pts.length - 1;
@@ -2409,7 +2458,7 @@ async function previewRoute(route) {
     if (current !== route) return;
     setRouteFeatures(routeFeatures(route));
   }
-  if (route.timeKey && w.exact && !route.transitFailed) rememberTime(route.timeKey, routeTotals(route).min);
+  if (route.timeKey && w.exact && !w.traffic && !route.transitFailed) rememberTime(route.timeKey, routeTotals(route).min);
   renderRouteSheet(route, false);
 }
 /* swap long walking legs for buses/trains where that's quicker (at most 20 look-ups per route, two at a time) */
@@ -2485,6 +2534,33 @@ function changeTravel(route, travel) {
   const name = route.kind === "gen" ? route.name.replace(/(walk|trip|drive) from here$/, `${travel === "car" ? "drive" : activeModes(travel).length ? "trip" : "walk"} from here`) : route.name;
   previewRoute({...rest, name, travel});
 }
+/* when you're setting off: only driving uses it, and it isn't kept after the app closes */
+let leaveAt = null;
+const leaveText = at => new Date(at).toLocaleString([], {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
+function leaveHTML() {
+  leaveAt = goodLeave(leaveAt);
+  return `<span class="label">Leaving</span>
+    <div class="seg" role="group" aria-label="When you leave" style="margin:4px 0 8px"><button data-leave="now" aria-pressed="${!leaveAt}">Now</button><button data-leave="at" aria-pressed="${!!leaveAt}">${leaveAt ? esc(leaveText(leaveAt)) : "Pick a time"}</button></div>`;
+}
+function openLeave(route) {
+  const def = leaveAt || localISO(Math.ceil((Date.now() + 30 * 60e3) / (15 * 60e3)) * 15 * 60e3);
+  openModal(`<h3 style="margin-top:0">When are you leaving?</h3>
+    <p style="font-size:14px">Use the local time where the route is.</p>
+    <input class="field" type="datetime-local" id="lvAt" aria-label="Leaving time" style="height:48px;margin:0 0 6px;box-sizing:border-box" min="${localISO(Date.now())}" value="${def}">
+    <p id="lvErr" role="alert" style="font-size:13px;color:var(--danger);min-height:1.4em;margin:0 0 8px"></p>
+    <div class="actions"><button class="btn ghost" id="lvNo">Cancel</button><button class="btn primary" id="lvOk">Set time</button></div>`);
+  $("#lvNo").onclick = closeModal;
+  $("#lvOk").onclick = () => {
+    const at = goodLeave($("#lvAt").value.slice(0, 16));
+    if (!at) { $("#lvErr").textContent = "Pick a time that hasn’t passed yet."; return; }
+    leaveAt = at; closeModal(); replan(route);
+  };
+}
+/* the same stops again, with a new leaving time */
+function replan(route) {
+  const {legs, walk, planning, transitFailed, ...rest} = route;
+  previewRoute(rest);
+}
 function renderRouteSheet(route, loading) {
   const car = route.travel === "car";
   const t = routeTotals(route);
@@ -2505,6 +2581,7 @@ function renderRouteSheet(route, loading) {
       <button class="btn ghost small" id="mapsRoute" style="flex:1">Open in Maps</button>
     </div>
     ${nav ? "" : travelSeg(route.travel)}
+    ${car && !nav ? leaveHTML() : ""}
     ${route.kind === "city" && !nav ? `
       <span class="label">Start from</span>
       <div class="seg" role="group" style="margin-bottom:6px">${[["first", "First invader"], ["me", "Where I am"]]
@@ -2513,7 +2590,7 @@ function renderRouteSheet(route, loading) {
     ${route.removed ? `<p class="small">You took ${route.removed} invader${route.removed === 1 ? "" : "s"} off this route. Tap <b>Save route</b> to keep this version.</p>` : ""}
     ${route.leftOut ? `<p class="small">${route.leftOut} invader${route.leftOut === 1 ? " you’ve" : "s you’ve"} flashed since saving ${route.leftOut === 1 ? "is" : "are"} left out.</p>` : ""}
     ${t.rides ? `<p class="small">Times allow about ${WAIT_AVG} minutes of waiting for each bus or train.</p>` : ""}
-    ${car ? `<p class="small">Times allow about ${PARK_MIN} minutes to park after each drive. They don’t include traffic.</p>` : ""}
+    ${car ? `<p class="small">Times allow about ${PARK_MIN} minutes to park after each drive${loading ? "" : route.walk?.traffic ? ` and include ${leaveAt ? "the traffic expected then" : "traffic"}` : `. Traffic isn’t included, because the traffic service couldn’t be used`}.</p>${!loading && route.walk?.traffic ? `<p class="small">Directions and traffic © <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>` : ""}` : ""}
     ${route.planning ? `<p class="small">Finding buses and trains for the longer legs…</p>` : ""}
     ${route.getThere ? `<div class="getthere"><p class="label" style="margin:0">Getting to the start · ${fmtDur(route.getThere.min)}</p>${itinHTML(route.getThere, loc.me || route.start, route.start, route.start.label)}</div>` : ""}
     ${!route.planning && route.transitFailed ? `<p class="small">Couldn’t reach the bus and train planner, so this is a walking route. Long legs have a “Transit in Maps” link.</p>` : ""}
@@ -2527,6 +2604,10 @@ function renderRouteSheet(route, loading) {
   const nx = $("#nextRoute"); if (nx) nx.onclick = () => generateRoute(true);
   $("#saveRoute").onclick = () => saveRoute(route);
   $("#mapsRoute").onclick = () => showExport(route);
+  sheet.querySelectorAll("[data-leave]").forEach(b => b.onclick = () => {
+    if (b.dataset.leave === "at") openLeave(route);
+    else if (leaveAt) { leaveAt = null; replan(route); }
+  });
   sheet.querySelectorAll("[data-travel]").forEach(b => b.onclick = () => changeTravel(route, b.dataset.travel));
   sheet.querySelectorAll("[data-cs]").forEach(b => b.onclick = () => {
     if (prefs.cityStart === b.dataset.cs) return;
@@ -3198,6 +3279,7 @@ function showInstall() {
 }
 /* "What's new" — only opens from the menu, never by itself. For a future update: add to the top of this list. */
 const WHATS_NEW = [
+  ["🚦", "Traffic and leaving times", "Driving times now include traffic. Leave now, or pick a day and time on the route."],
   ["📷", "Real photos", "Tap an invader, then Photos, to see it in the street and close up. Pictures come from Invader Spotter."],
   ["🚩", "Start at an invader", "When you pick your own invaders, start where you are, at the best invader for a short route, or at one you choose."],
   ["🚗", "Driving routes", "Switch any route between walking and driving, with driving directions and time to park."],
