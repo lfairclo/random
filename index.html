@@ -15,10 +15,10 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👾</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.14.0";
+window.APP_VERSION = "2.15.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -729,13 +729,13 @@ function readGalleryLabels(img, TEMPLATES, maxGlyphs) {
 
 </script>
 <script>
-window.startApp = (fresh) => {
+window.startApp = (fresh, fromSaved) => {
 "use strict";
 
 /* Statuses come from invaders.json, refreshed daily by a GitHub Action (scripts/update_invaders.py).
    The copy built into this page is only a fallback for when that file can't be loaded. */
 const DATA = fresh && Array.isArray(fresh.rows) && fresh.rows.length > 1000 ? fresh : null;
-const DATA_AS_OF = DATA?.asOf ? new Date(DATA.asOf) : new Date("2026-07-22T00:00:00Z");
+let dataAsOf = DATA?.asOf ? new Date(DATA.asOf) : new Date("2026-07-22T00:00:00Z");
 
 /* ================= reference data ================= */
 const CITY = {AIX:"Aix-en-Provence",AMI:"Amiens",AMS:"Amsterdam",ANVR:"Antwerp",ANZR:"Anzère",AVI:"Avignon",BAB:"Biarritz-Anglet-Bayonne",
@@ -821,6 +821,209 @@ async function checkForUpdate() {
   } catch {}
 }
 let pendingUpdate = false;
+
+/* ================= offline =================
+   sw.js keeps the app itself and invaders.json. This part keeps an eye on the connection, picks up new
+   statuses while the app stays open, and looks after the map tiles. */
+let offline = navigator.onLine === false || !!fromSaved, dataLive = false, lastDataCheck = Date.now();
+const dataDate = () => dataAsOf.toLocaleDateString(undefined, {day: "numeric", month: "long", year: "numeric"});
+function setOffline(on) {
+  if (on === offline) return;
+  const before = styleOf(prefs.style);
+  offline = on;
+  if (styleOf(prefs.style) !== before) switchStyle(prefs.style);
+  if (on) toast("You’re offline. Using the invaders and maps saved on this device.", 4000);
+  else { toast("Back online"); lastUpdateCheck = 0; checkForUpdate(); }
+}
+/* new statuses without reopening the app: iPhones keep a Home Screen app paused for days instead of reloading it */
+async function refreshInvaders(force) {
+  if (location.protocol === "file:" || (!force && Date.now() - lastDataCheck < 30 * 60e3)) return;
+  lastDataCheck = Date.now();
+  let j;
+  try {
+    const r = await fetch("invaders.json?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) return;
+    if (r.headers.get("x-radar-saved")) { setOffline(true); return; }
+    j = await r.json();
+  } catch { setOffline(true); return; }
+  setOffline(false);
+  if (!Array.isArray(j.rows) || j.rows.length < 1000 || !(new Date(j.asOf) > dataAsOf)) return;
+  for (const [id, lat, lng, s, d, pts, hint] of j.rows) {
+    let v = BY_ID.get(id);
+    if (!v) {
+      const code = id.split("_")[0];
+      v = {id, code, city: CITY[code] || code};
+      INV.push(v); BY_ID.set(id, v); BY_NUM.set(code + "#" + parseInt(id.split("_")[1], 10), v);
+      cities.find(c => c.name === v.city)?.list.push(v);
+    }
+    Object.assign(v, {lat, lng, s, detail: DETAIL[d], pts, hint});
+  }
+  dataAsOf = new Date(j.asOf); dataLive = true;
+  refreshData();
+}
+addEventListener("offline", () => setOffline(true));
+addEventListener("online", () => refreshInvaders(true));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshInvaders(offline); });
+setInterval(() => { if (!document.hidden) refreshInvaders(offline); }, 30e3);
+
+/* ---------- map tiles ----------
+   Streets, Light and the offline maps share OpenFreeMap's tiles. Each one you look at is kept, up to a limit,
+   and a saved city has its own cache. OpenFreeMap allows offline downloads that someone starts themselves, up to
+   3,000 tiles and 50 MB each, 4 at a time (https://openfreemap.org/tos/), so keep within that. */
+const OFM = "https://tiles.openfreemap.org/", TILE_VIEWED = "radar-tiles-viewed", TILE_CITY = "radar-tiles-city-";
+const TILE_AGE = 30 * 864e5, VIEWED_MAX = 400, SAVE_TILES = 2500, SAVE_BYTES = 45e6;
+const hasCaches = "caches" in window, hasGzip = "CompressionStream" in window && "DecompressionStream" in window;
+const pipe = (data, t) => new Response(new Response(data).body.pipeThrough(t)).arrayBuffer();
+/* the address has a date in it that changes every week, so tiles are filed under their position only */
+const tileKey = path => `${OFM}planet/saved/${path}`;
+const tilePath = url => url.match(/\/planet\/[^/]+\/(\d+\/\d+\/\d+)\.pbf/)?.[1];
+async function keepTile(cacheName, path, data) {
+  const body = hasGzip ? await pipe(data, new CompressionStream("gzip")) : data;
+  await (await caches.open(cacheName)).put(tileKey(path), new Response(body, {headers: {"x-saved": String(Date.now()), "x-gz": hasGzip ? "1" : "0", "x-size": String(body.byteLength)}}));
+  return body.byteLength;
+}
+const tileFresh = r => Date.now() - (+r.headers.get("x-saved") || 0) < TILE_AGE;
+const tileData = async r => { const b = await r.arrayBuffer(); return r.headers.get("x-gz") === "1" ? pipe(b, new DecompressionStream("gzip")) : b; };
+async function tileCaches() { return (await caches.keys()).filter(n => n === TILE_VIEWED || n.startsWith(TILE_CITY)); }
+async function getTile(url, signal) {
+  const path = tilePath(url);
+  let hit = null;
+  if (hasCaches && path) try { hit = await caches.match(tileKey(path)) || null; } catch {}
+  if (hit && (offline || tileFresh(hit))) return tileData(hit);
+  try {
+    const r = await fetch(url, {signal});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.arrayBuffer();
+    if (hasCaches && path) {
+      const copy = data.slice(0);   // the map takes over the original
+      (async () => {
+        let put = false;
+        if (hit) for (const n of await tileCaches()) if (await (await caches.open(n)).match(tileKey(path))) { await keepTile(n, path, copy); put = true; }
+        if (!put) await keepTile(TILE_VIEWED, path, copy);
+      })().catch(() => {});
+    }
+    return data;
+  } catch (e) { if (hit && e.name !== "AbortError") return tileData(hit); throw e; }
+}
+if (hasCaches) setTimeout(async () => {   // drop the oldest looked-at tiles
+  try { const c = await caches.open(TILE_VIEWED), k = await c.keys(); for (const x of k.slice(0, Math.max(0, k.length - VIEWED_MAX))) await c.delete(x); } catch {}
+}, 15000);
+/* the map asks for tiles from a background thread that service workers can miss, so it's given its own address for them */
+if (/^3\./.test(maplibregl.version || maplibregl.getVersion?.() || "")) maplibregl.addProtocol("radar", (p, cb) => {
+  const ctl = new AbortController();
+  getTile(p.url.replace("radar://", OFM), ctl.signal).then(data => cb(null, data, null, null), cb);
+  return {cancel: () => ctl.abort()};
+}); else maplibregl.addProtocol("radar", async (p, ctl) => ({data: await getTile(p.url.replace("radar://", OFM), ctl.signal)}));
+const tileRequest = (url, type) => type === "Tile" && url.startsWith(OFM + "planet/") && url.includes(".pbf") ? {url: url.replace(OFM, "radar://")} : {url};
+
+/* the tiles a city needs: every zoom level down to streets, but only around its invaders */
+function cityTiles(city) {
+  const xy = (lat, lng, z) => { const n = 2 ** z, r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180;
+    return [Math.floor((lng + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n)]; };
+  const out = [], live = city.list.filter(v => v.s !== 2), list = live.length ? live : city.list;
+  for (let z = 0; z <= 14; z++) {
+    const m = new Map(), pad = z < 10 ? 0 : z < 14 ? .012 : .005, n = 2 ** z;
+    for (const v of list) {
+      const px = pad / Math.cos(v.lat * Math.PI / 180), [x0, y0] = xy(v.lat + pad, v.lng - px, z), [x1, y1] = xy(v.lat - pad, v.lng + px, z);
+      for (let x = x0; x <= x1; x++) for (let y = Math.max(0, y0); y <= Math.min(n - 1, y1); y++) { const k = `${z}/${(x + n) % n}/${y}`; m.set(k, (m.get(k) || 0) + 1); }
+    }
+    out.push(...[...m].sort((a, b) => b[1] - a[1]).map(e => e[0]));   // busiest parts first, in case the limit is reached
+  }
+  return out.slice(0, SAVE_TILES);
+}
+/* what the offline map styles need besides tiles; sw.js keeps whatever is fetched here */
+async function saveMapParts() {
+  const jobs = ["light", "streets", "dark"].map(k => fetch(OFFLINE_STYLE[k]).then(r => r.json()));
+  const styles = await Promise.all(jobs), extra = new Set();
+  for (const st of styles) {
+    if (typeof st.sprite === "string") for (const x of [".json", ".png", "@2x.json", "@2x.png"]) extra.add(st.sprite + x);
+    const fonts = new Set(JSON.stringify(st.layers).match(/Noto Sans [A-Z][a-z]+(?: [A-Z][a-z]+)*/g) || []);
+    for (const f of fonts) for (const g of ["0-255", "256-511"]) if (st.glyphs) extra.add(st.glyphs.replace("{fontstack}", encodeURIComponent(f)).replace("{range}", g));
+  }
+  for (const u of extra) await fetch(u).then(r => r.arrayBuffer()).catch(() => {});
+}
+let saving = null;   // {city, done, total, bytes, ctl}
+const savedCities = () => store.get("offlineCities", {});
+async function saveCity(city) {
+  if (saving) return;
+  const tiles = cityTiles(city), name = TILE_CITY + city.code, job = saving = {city, done: 0, total: tiles.length, bytes: 0, ctl: new AbortController()};
+  drawSaving();
+  let missed = 0, full = false, failed = false;
+  try {
+    const cache = await caches.open(name);
+    await saveMapParts();
+    const tpl = (await fetch(OFM + "planet").then(r => r.json())).tiles[0];
+    let i = 0;
+    const worker = async () => {
+      while (i < tiles.length && !full && !job.ctl.signal.aborted) {
+        const path = tiles[i++], [z, x, y] = path.split("/");
+        const have = await cache.match(tileKey(path));
+        if (have && tileFresh(have)) job.bytes += +have.headers.get("x-size") || 0;   // picks up where it stopped
+        else try {
+          const r = await fetch(tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y), {signal: job.ctl.signal});
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          job.bytes += await keepTile(name, path, await r.arrayBuffer());
+        } catch (e) { if (e.name === "QuotaExceededError") throw e; if (++missed > 20) throw e; }
+        job.done++;
+        if (job.bytes > SAVE_BYTES) full = true;
+        drawSaving();
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+  } catch (e) { console.warn("Saving map", e); failed = e.name === "QuotaExceededError" ? "space" : "net"; job.ctl.abort(); }
+  saving = null;
+  const stopped = job.ctl.signal.aborted;
+  const all = savedCities(), was = all[city.code];
+  if (job.bytes || was) {
+    all[city.code] = {name: city.name, at: stopped && was ? was.at : Date.now(), bytes: stopped && was ? Math.max(was.bytes, job.bytes) : job.bytes, part: stopped ? !was || was.part : full || missed > 0};
+    store.set("offlineCities", all);
+  }
+  toast(failed === "space" ? "There isn’t enough free space for this map." : failed ? "The download stopped. Check your connection, then save it again to carry on." : stopped ? "Stopped. Save it again to carry on." :
+    full ? `${city.name} is saved, but it’s too big to fit completely. The areas with most invaders are in.` : missed ? `${city.name} is saved, apart from ${missed} small ${missed === 1 ? "area" : "areas"}. Update it to try those again.` : `${city.name} is saved for offline use`, 5000);
+  if (sheetFor?.type === "offline") openOffline();
+}
+const fmtMB = b => b < 1e6 ? "under 1 MB" : `${Math.round(b / 1e6)} MB`;
+function drawSaving() {
+  const el = $("#offProg"); if (!el || !saving) return;
+  el.querySelector("i").style.width = (saving.done / saving.total * 100).toFixed(1) + "%";
+  el.querySelector("p").textContent = `Saving ${saving.city.name}: ${Math.floor(saving.done / saving.total * 100)}% · ${fmtMB(saving.bytes)}`;
+}
+function openOffline() {
+  const all = savedCities(), list = Object.entries(all).sort((a, b) => a[1].name.localeCompare(b[1].name)), c = map.getCenter();
+  const near = cities.filter(x => x.code !== "SPACE").reduce((a, b) => distM(c, b.center) < distM(c, a.center) ? b : a);
+  openSheet("offline", head("Offline maps", "Streets for the cities you save. Invaders are always saved.") + (!hasCaches ? `<p class="hint">This browser can’t save maps.</p>` : saving ? `
+    <div class="progress" id="offProg"><p style="margin:0 0 8px" role="status"></p><div class="bar"><i style="width:0"></i></div></div>
+    <p class="small">Keep the app open until it finishes.</p>
+    <div class="actions" style="margin-bottom:16px"><button class="btn ghost" id="offStop">Stop</button></div>` : `
+    <label class="label" for="offCity">City</label>
+    <select class="field" id="offCity" style="margin:4px 0 10px">${cities.filter(x => x.code !== "SPACE").slice().sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${x.code}" ${x === near ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+    <div class="actions"><button class="btn primary" id="offSave">Save map</button></div>
+    <p class="small" style="margin:8px 0 16px">Up to about 45 MB for a big city, so Wi-Fi is best.</p>`) + (list.length ? `
+    <p class="label" style="margin:0 0 4px">Saved</p>
+    ${list.map(([code, x]) => `<div style="display:flex;align-items:center;gap:8px;padding:8px 0"><span style="flex:1;min-width:0"><b>${esc(x.name)}</b><br><small style="color:var(--ink-2)">${fmtMB(x.bytes)} · ${new Date(x.at).toLocaleDateString(undefined, {day: "numeric", month: "short"})}${x.part ? " · not all of it" : ""}</small></span>
+      <button class="sbtn" data-upd="${code}" ${saving ? "disabled" : ""}>Update</button><button class="sbtn" data-rm="${code}" aria-label="Remove ${esc(x.name)}" ${saving ? "disabled" : ""}>Remove</button></div>`).join("")}` : "") + `
+    <p class="small" style="margin-top:12px">Offline, Dark and Satellite switch to a saved street map. Photos, address search, traffic and new directions need a connection.</p>`);
+  drawSaving();
+  const start = code => { const city = cities.find(x => x.code === code); if (offline) { toast("You need a connection to save a map."); return; } saveCity(city); openOffline(); };
+  if ($("#offSave")) $("#offSave").onclick = () => start($("#offCity").value);
+  if ($("#offStop")) $("#offStop").onclick = () => saving?.ctl.abort();
+  sheet.querySelectorAll("[data-upd]").forEach(b => b.onclick = () => start(b.dataset.upd));
+  sheet.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
+    const x = savedCities(); delete x[b.dataset.rm]; store.set("offlineCities", x);
+    await caches.delete(TILE_CITY + b.dataset.rm); openOffline();
+  });
+}
+/* the first time, the page loads before the service worker is there to keep things: go over them once more */
+async function warmUp() {
+  if (!hasCaches || !("serviceWorker" in navigator)) return;
+  await navigator.serviceWorker.ready;
+  if (!navigator.serviceWorker.controller) await new Promise(res => navigator.serviceWorker.addEventListener("controllerchange", res, {once: true}));
+  const urls = new Set(performance.getEntriesByType("resource").map(e => e.name).filter(u => /\/maplibre-gl@|^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u)));
+  for (const k of ["light", "streets", "dark"]) urls.add(OFFLINE_STYLE[k]);
+  urls.add(OFM + "planet");
+  for (const u of urls) if (!await caches.match(u)) await fetch(u).then(r => r.arrayBuffer()).catch(() => {});
+}
+setTimeout(() => warmUp().catch(() => {}), 5000);
 setTimeout(checkForUpdate, 4000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); });
 let swReg = null;
@@ -840,6 +1043,9 @@ const STYLES = {
     layers: [{id: "sat", type: "raster", source: "sat"}]}}
 };
 if (!STYLES[prefs.style]) prefs.style = "streets";
+/* Dark and Satellite come from services that don't allow saving, so offline they use OpenFreeMap's styles */
+const OFFLINE_STYLE = {streets: STYLES.streets.style, light: STYLES.light.style, dark: "https://tiles.openfreemap.org/styles/dark", satellite: STYLES.streets.style};
+const styleOf = name => offline ? OFFLINE_STYLE[name] : STYLES[name].style;
 const GLYPH = ["..X.....X..","...X...X...","..XXXXXXX..",".XX.XXX.XX.","XXXXXXXXXXX","X.XXXXXXX.X","X.X.....X.X","...XX.XX..."];
 /* one shape per status (same order as S_NAME): whole, broken on one side, crumpled heap, hollow (hidden), question mark */
 const GLYPHS = [
@@ -895,9 +1101,10 @@ const lastView = store.get("view", null);
 const startCenter = hash.lat && hash.lng ? [+hash.lng, +hash.lat] : lastView ? [lastView.lng, lastView.lat] : [2.3489, 48.8538];
 const startZoom = hash.zoom ? +hash.zoom : hash.lat ? 15 : lastView ? lastView.zoom : 12.5;
 const doneLoading = () => document.documentElement.classList.remove("loading", "slow");
-const map = new maplibregl.Map({container: "map", style: STYLES[prefs.style].style, center: startCenter, zoom: startZoom,
+const map = new maplibregl.Map({container: "map", style: styleOf(prefs.style), transformRequest: tileRequest, center: startCenter, zoom: startZoom,
   attributionControl: {compact: true}, maxPitch: 60});
 map.addControl(new maplibregl.NavigationControl({showZoom: false, visualizePitch: true}), "top-right");
+if (offline) setTimeout(() => toast("You’re offline. Using the invaders and maps saved on this device.", 4000), 800);
 map.once("load", doneLoading); map.once("error", doneLoading); setTimeout(doneLoading, 20000);
 
 const EMPTY = {type: "FeatureCollection", features: []};
@@ -1005,7 +1212,7 @@ function setFocus(ids) {
    the app's own layers, so it used to take the invaders, routes and location off the map for good. Hand them on. */
 const OWN_SOURCES = new Set(["inv", "acc", "area", "route", "sel", "open"]);
 function switchStyle(name) {
-  map.setStyle(STYLES[name].style, {transformStyle: (prev, next) => {
+  map.setStyle(styleOf(name), {transformStyle: (prev, next) => {
     if (!prev) return next;
     if (prefs.style !== name) return prev;   // another style was picked while this one was loading
     return {...next,
@@ -1490,6 +1697,9 @@ function openSettings() {
       <div class="big">${done.toLocaleString()} <span style="font-size:16px;color:var(--ink-2)">flashed</span></div>
       <div class="bar"><i style="width:${Math.min(100, done / total * 100).toFixed(1)}%"></i></div>
     </div>
+    <p class="label">Offline</p>
+    <p class="small" style="margin:0 0 8px">The app and every invader’s place and status are saved on this device. Save a city to have its streets too.</p>
+    <div class="actions" style="margin-bottom:16px"><button class="btn ghost" id="offMaps">Offline maps</button></div>
     <p class="label">Your flashed list</p>
     <div class="actions" style="margin-bottom:16px">
       <button class="btn ghost" id="exp">Back up</button>
@@ -1507,7 +1717,8 @@ function openSettings() {
       Bus and train times from <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous and its data sources</a>.
       Made by <a href="https://github.com/lfairclo" target="_blank" rel="noopener">lfairclo</a>.
       Not affiliated with Invader or Flash Invaders. Your flashed list is saved on this device. Version ${window.APP_VERSION}.</p>
-    <p class="small">Invader statuses as of ${DATA_AS_OF.toLocaleDateString(undefined, {day: "numeric", month: "long", year: "numeric"})}${DATA ? "" : " (couldn’t fetch the latest, showing the built-in copy)"}.</p>`);
+    <p class="small">Invader statuses as of ${dataDate()}${DATA || dataLive ? offline ? " (saved on this device)" : "" : " (couldn’t fetch the latest, showing the built-in copy)"}. They’re checked for updates every day.</p>`);
+  $("#offMaps").onclick = openOffline;
   sheet.querySelectorAll(".legend span").forEach(sp => {
     const l = sp.dataset.l;
     sp.prepend(drawInvader(document.createElement("canvas"), S_COLOR[l === "f" ? 0 : +l], {scale: 3, alpha: l === "f" ? .5 : 1, outline: null, glyph: GLYPHS[l === "f" ? 0 : +l], tick: l === "f"}));
@@ -3279,6 +3490,7 @@ function showInstall() {
 }
 /* "What's new" — only opens from the menu, never by itself. For a future update: add to the top of this list. */
 const WHATS_NEW = [
+  ["📴", "Works offline", "The app and all invaders are saved on your device. Save a city’s streets in Map & settings → Offline maps."],
   ["🚦", "Traffic and leaving times", "Driving times now include traffic. Leave now, or pick a day and time on the route."],
   ["📷", "Real photos", "Tap an invader, then Photos, to see it in the street and close up. Pictures come from Invader Spotter."],
   ["🚩", "Start at an invader", "When you pick your own invaders, start where you are, at the best invader for a short route, or at one you choose."],
@@ -3349,8 +3561,9 @@ if (hash.id && BY_ID.has(decodeURIComponent(hash.id))) map.once("load", () => op
 /* ================= boot: load MapLibre (v4 needs WebGL2, v3 for older devices) ================= */
 (async () => {
   // fetch the latest statuses while the map library loads; give up after 6 s and use the built-in copy
+  let fromSaved = false;
   const dataP = location.protocol === "file:" ? Promise.resolve(null) : Promise.race([
-    fetch("invaders.json?t=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("invaders.json?t=" + Date.now(), {cache: "no-store"}).then(r => { fromSaved = !!r.headers.get("x-radar-saved"); return r.ok ? r.json() : null; }).catch(() => null),
     new Promise(res => setTimeout(() => res(null), 6000))]);
   const probe = document.createElement("canvas");
   let gl2 = false, gl1 = false;
@@ -3367,7 +3580,8 @@ if (hash.id && BY_ID.has(decodeURIComponent(hash.id))) map.once("load", () => op
     try { await load("script", {src: base + "maplibre-gl.js"}); load("link", {rel: "stylesheet", href: base + "maplibre-gl.css"}).catch(() => {}); break; } catch {}
   }
   if (!window.maplibregl) { showFatal("Couldn’t load the map library", "Check your connection, or whether a content blocker is blocking cdn.jsdelivr.net and unpkg.com."); return; }
-  window.startApp(await dataP);
+  const data = await dataP;
+  window.startApp(data, fromSaved);
 })();
 </script>
 </body>

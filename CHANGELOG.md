@@ -2,6 +2,13 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.15.0 (31 December 2026)
+
+### Added
+- **Works offline.** The app and every invader's place and status are saved on the device after the first visit. When there's a connection it still uses the newest version, and the saved copy is only a backup.
+- **Offline maps.** Save the streets of a city in Map & settings → Offline maps. Tiles you've looked at recently are kept too. Dark and Satellite switch to a saved street map while offline.
+- New statuses arrive while the app stays open, or when you come back to it, without reloading.
+
 ## 2.14.0 (29 December 2026)
 
 ### Added
