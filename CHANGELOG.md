@@ -2,6 +2,15 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.20.0 (1 January 2027)
+
+### Added
+- **Accessories** in the shop: things to hold (balloons, an umbrella, a paintbrush, a flag, a camera, a magnifier) and trails. An invader has one at a time.
+- Three app icons: black and white, dark gray, and a radar.
+
+### Changed
+- For flashed invaders, "As before" is now "Match OK".
+
 ## 2.19.0 (1 January 2027)
 
 ### Added

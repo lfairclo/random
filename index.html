@@ -16,7 +16,7 @@
 /* ?icon=name: the page that gets added to the Home Screen with another icon (see showIconHelp) */
 (function () {
   var k = (location.search.match(/[?&]icon=([a-z]+)/) || [])[1];
-  if (!k || ["arcade", "paper", "sky", "sunset", "party", "royal"].indexOf(k) < 0) return;
+  if (!k || ["mono", "graphite", "radar", "arcade", "paper", "sky", "sunset", "party", "royal"].indexOf(k) < 0) return;
   document.querySelector('link[rel="apple-touch-icon"]').href = "icons/" + k + "-180.png";
   document.querySelector('link[rel="manifest"]').href = "icons/" + k + ".webmanifest";
 })();
@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.19.0";
+window.APP_VERSION = "2.20.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -500,7 +500,7 @@ body.areas-on .cl{opacity:.25!important;pointer-events:none}   /* let the route 
 /* customize and shop */
 @media (min-width:700px){#chips{display:flex}.chip-btn{padding:0 15px 0 12px}}   /* phones: three equal buttons; wider: on the left */
 canvas.hat{object-fit:contain}
-.sh-head canvas.hat{height:68px}
+.sh-head canvas.hat{width:68px;height:68px}
 .legend canvas.hat{height:36px}
 @media (max-width:359px){#chips{gap:6px}.chip-btn{font-size:12px;gap:4px;padding:0 4px}.chip-btn svg{width:15px;height:15px}}
 .cust-head{gap:10px;margin-bottom:14px;align-items:center}
@@ -513,7 +513,7 @@ canvas.hat{object-fit:contain}
 .types button[aria-pressed=true],.opt[aria-pressed=true]{border-color:var(--pink);background:var(--pink-soft)}
 .types small,.opt small,.good small{font-size:12px;color:var(--ink-2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pic{height:58px;display:grid;place-items:center;font-size:24px;color:var(--ink-2)}
-.pic canvas{max-height:58px;width:auto;image-rendering:pixelated}
+.pic canvas{max-height:58px;max-width:100%;width:auto;image-rendering:pixelated}
 .pic canvas:not(.hat){max-height:42px}
 .pic canvas.appico{width:48px;height:48px;max-height:none;border-radius:11px}
 .opts{display:flex;gap:8px;overflow-x:auto;margin:0 -2px 14px;padding:0 2px 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -530,7 +530,7 @@ canvas.hat{object-fit:contain}
 .good .can{color:var(--pink-text)}
 .good .has{color:var(--green)}
 .buy-pic{display:grid;place-items:center;height:150px;border-radius:var(--r-md);background:var(--fill);margin-bottom:16px}
-.buy-pic canvas{max-height:128px;image-rendering:pixelated}
+.buy-pic canvas{max-height:128px;max-width:90%;image-rendering:pixelated}
 .buy-pic canvas.appico{width:96px;height:96px;border-radius:22px}
 /* what's new */
 .wn-list{list-style:none;margin:0 0 16px;padding:0}
@@ -621,6 +621,8 @@ html.rnd body.drawer-open #drawer{transform:none}
      An older copy of the app reads this from the new page to say what an update brings, so keep it valid JSON. -->
 <script type="application/json" id="news">
 [
+["2.20.0", "🎈", "Accessories", "New in the shop: balloons, an umbrella, a paintbrush and more to hold, and tile trails to leave behind."],
+["2.20.0", "📱", "Three more app icons", "Black and white, dark gray, and a radar with an invader in the middle."],
 ["2.19.0", "🎨", "Customize your invaders", "Flash invaders to earn their points, then spend them in the shop on colors, hats, glasses, bodies and more, for each type of invader."],
 ["2.19.0", "📱", "Choose your app icon", "Pick a new icon in Customize. It changes in the menu straight away, with steps for your Home Screen."],
 ["2.18.0", "🔔", "Update notes", "When there’s a new version, you get a note with everything that’s new since yours, and a button to update."],
@@ -1441,7 +1443,7 @@ function drawInvader(canvas, color, {scale = 4, alpha = 1, outline = "#fff", gly
    purchases is stored: the balance is always (points of what's flashed now) - (prices paid), so unmarking takes
    points away again. If that leaves a debt, the newest purchases are locked until the rest fits. */
 const INKS = {k: "#15121f", g: "#8f8bb0", r: "#ff3b6b", y: "#ffd24a", o: "#e39a1c", b: "#8ad7ff", w: "#ffffff", p: "#7a5af5", n: "#a9703f", d: "#5e3b26", e: "#2fa866", s: "#cfc8e6", q: "#d3122f"};
-const SLOTS = [["color", "Color", "Colors"], ["hat", "Hat", "Hats"], ["face", "Face", "Faces"], ["body", "Body", "Bodies"], ["edge", "Outline", "Outlines"], ["mark", "Flashed mark", "Flashed marks"], ["icon", "App icon", "App icons"]];
+const SLOTS = [["color", "Color", "Colors"], ["hat", "Hat", "Hats"], ["face", "Face", "Faces"], ["body", "Body", "Bodies"], ["extra", "Accessory", "Accessories"], ["edge", "Outline", "Outlines"], ["mark", "Flashed mark", "Flashed marks"], ["icon", "App icon", "App icons"]];
 /* hats sit on the head (their last row is the one above it); faces start at row y; both are 11 pixels wide, like an invader */
 const ITEMS = [
   {id: "color-pink", name: "Hot pink", cost: 100, ink: ["#ff44e9"]},
@@ -1483,6 +1485,19 @@ const ITEMS = [
   {id: "body-bunny", name: "Bunny", cost: 600, g: ["..XX...XX..", "..XX...XX..", "..XXXXXXX..", ".XX.XXX.XX.", ".XXXX.XXXX.", ".XXXXXXXXX.", "..XXXXXXX..", ".XX.....XX."], b: "..XX...XX.."},
   {id: "body-robot", name: "Robot", cost: 700, g: [".....X.....", "...XXXXX...", ".XXXXXXXXX.", ".XX.XXX.XX.", ".XXXXXXXXX.", ".X.X.X.X.X.", ".XXXXXXXXX.", "..XX...XX.."], b: ".XX.....XX."},
   {id: "body-skull", name: "Skull", cost: 800, g: ["..XXXXXXX..", ".XXXXXXXXX.", "XXXXXXXXXXX", "XX..XXX..XX", "XXXXX.XXXXX", "..XXXXXXX..", "..X.X.X.X..", "..X.X.X.X.."], b: "..........."},
+  /* accessories: held ones on the right, trails on the left or underneath; x and y are where the first pixel goes, and
+     "*" is the invader's own color. Damaged invaders have lost that arm, so theirs is mirrored */
+  {id: "extra-balloon", name: "Balloon", cost: 200, x: 10, y: -5, rows: [".rrr.", "rrwrr", "rrrrr", ".rrr.", "..r..", "..g..", "..g..", ".g...", ".g...", ".g..."]},
+  {id: "extra-balloons", name: "Balloons", cost: 400, x: 9, y: -6, rows: ["...rr...", "..rwrr..", "bb.rr.yy", "bwbr.ywy", "bbb..yyy", ".b.g..y.", "..ggg...", "...g....", "..g.....", "..g.....", "..g....."]},
+  {id: "extra-umbrella", name: "Umbrella", cost: 300, x: 8, y: -5, rows: ["....k....", "..ppypp..", ".pppyppp.", "ppppypppp", "p..pkp..p", "....k....", "....k....", "....k....", "....k....", "..kkk...."]},
+  {id: "extra-brush", name: "Paintbrush", cost: 200, x: 10, y: -2, rows: ["....b.", "...bbb", "...bbb", "..ggb.", "..gg..", ".nn...", "nn...."]},
+  {id: "extra-flag", name: "Flag", cost: 200, x: 11, y: -3, rows: ["d....", "drrr.", "drrrr", "drrr.", "d....", "d....", "d....", "d...."]},
+  {id: "extra-camera", name: "Camera", cost: 250, x: 10, y: 2, rows: ["..kk..", "kkkkry", "kkbbkk", "kkbbkk", "kkkkkk"]},
+  {id: "extra-magnifier", name: "Magnifier", cost: 250, x: 10, y: -1, rows: ["..kkk.", ".kbwbk", ".kwbbk", ".kbbbk", "..kkk.", ".n....", "n....."]},
+  {id: "extra-trail", name: "Tile trail", cost: 150, x: -8, y: 7, rows: ["*.*.*.*"]},
+  {id: "extra-drop", name: "Drop trail", cost: 150, x: 5, y: 9, rows: ["*", ".", "*", ".", "*"]},
+  {id: "extra-rainbow", name: "Rainbow trail", cost: 300, x: -8, y: 7, rows: ["p.b.e.y"]},
+  {id: "extra-fire", name: "Fire trail", cost: 350, x: -6, y: 4, rows: ["....r.", "..r.rr", ".rrorr", "rrooyy"]},
   {id: "edge-black", name: "Black", cost: 100, ink: ["#15121f"]},
   {id: "edge-pink", name: "Pink", cost: 100, ink: ["#ffb3f6"]},
   {id: "edge-sky", name: "Sky", cost: 100, ink: ["#9fdcff"]},
@@ -1492,6 +1507,9 @@ const ITEMS = [
   {id: "mark-heart", name: "Heart", cost: 200, ink: ["#e5263f"], m: ["XX...XX", "XXX.XXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]},
   {id: "mark-star", name: "Star", cost: 200, ink: ["#e0a100"], m: ["...X...", "...X...", "XXXXXXX", ".XXXXX.", ".XX.XX.", "XX...XX"]},
   {id: "mark-bolt", name: "Lightning", cost: 250, ink: ["#2b7be8"], m: ["...XXX.", "..XXX..", ".XXXXX.", "...XX..", "..XX...", ".XX...."]},
+  {id: "icon-mono", name: "Black & white", cost: 200, bg: "#000000", ink: ["#ffffff"]},
+  {id: "icon-graphite", name: "Dark gray", cost: 200, bg: ["#3a3a3c", "#1c1c1e"], ink: ["#ffffff"]},
+  {id: "icon-radar", name: "Radar", cost: 400, bg: ["#174a5c", "#081722"], ink: ["#ffffff"], radar: true},
   {id: "icon-arcade", name: "Arcade", cost: 200, bg: "#0a0f0a", ink: ["#45e36a"]},
   {id: "icon-paper", name: "Paper", cost: 200, bg: "#f3ead8", ink: ["#33302b"]},
   {id: "icon-sky", name: "Night sky", cost: 200, bg: "#101c3d", ink: ["#8ad7ff"]},
@@ -1525,7 +1543,7 @@ let usable = usableItems(), lookVer = 1;
 /* what an invader wears: flashed ones keep their clothes unless something else was chosen for flashed */
 function lookFor(s, f) {
   const out = {};
-  for (const k of ["color", "hat", "face", "body", "edge", "mark"]) {
+  for (const k of ["color", "hat", "face", "body", "extra", "edge", "mark"]) {
     let id = f ? shop.look.f?.[k] : undefined;
     if (id === undefined) id = shop.look[s]?.[k];
     out[k] = id && usable.has(id) ? ITEM.get(id) : null;
@@ -1533,34 +1551,47 @@ function lookFor(s, f) {
   return out;
 }
 const colorOf = (s, f) => { const c = lookFor(s, f).color; return c ? c.ink[Math.min(4, c.ink.length - 1)] : S_COLOR[s]; };
-const hatted = (s, f) => s !== 4 && !!lookFor(s, f).hat;
 function bodyGlyph(body, s, pose) {
   if (!body || s === 2 || s === 4) return (pose ? GLYPHS_B : GLYPHS)[s];
   const g = pose ? [...body.g.slice(0, 7), body.b] : body.g;
   if (s === 3) return outlineOf(g);
   return s === 1 ? g.map((row, y) => [...row].map((c, x) => x <= 5 ? c : GLYPHS[1][y][x]).join("")) : g;   // the same bite out of every body
 }
-const HAT_ROOM = 6;   // rows kept free above an invader with a hat
-/* an invader with everything it wears. With a hat the picture is taller, so the map shifts it (see "icon-offset") */
-function drawLook(canvas, s, {f = false, scale = 4, outline = true, pose = 0, look = lookFor(s, f)} = {}) {
-  const hat = s === 4 ? null : look.hat, room = hat ? HAT_ROOM : 0, cells = [];
+/* every pixel an invader and its things take up, as [x, y, color]; the invader itself is 11 x 8 from 0, 0 */
+function lookCells(s, pose, look) {
+  const hat = s === 4 ? null : look.hat, cells = [];
   const ink = look.color && s !== 4 ? look.color.ink : [S_COLOR[s]];
   bodyGlyph(look.body, s, pose).forEach((row, y) => { if (!(hat && y < 2 && s !== 2)) [...row].forEach((c, x) => { if (c === "X") cells.push([x, y, ink[Math.min(y, ink.length - 1)]]); }); });
-  if (look.face && s !== 2 && s !== 4) look.face.rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== "." && !(s === 1 && x > 6)) cells.push([x, y + look.face.y, INKS[c]]); }));
-  if (hat) { const top = 2 - hat.rows.length + (s === 2 ? 3 : 0); hat.rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== ".") cells.push([x, y + top, INKS[c]]); })); }
-  canvas.width = 13 * scale; canvas.height = (10 + room) * scale;
-  canvas.classList.toggle("hat", !!hat);
+  const add = (rows, x0, y0, flip) => rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== ".") cells.push([flip ? 10 - x0 - x : x0 + x, y0 + y, c === "*" ? ink[Math.min(4, ink.length - 1)] : INKS[c]]); }));
+  if (look.face && s !== 2 && s !== 4) add(s === 1 ? look.face.rows.map(row => row.slice(0, 7)) : look.face.rows, 0, look.face.y);
+  if (hat) add(hat.rows, 0, 2 - hat.rows.length + (s === 2 ? 3 : 0));
+  if (look.extra && s !== 4) add(look.extra.rows, look.extra.x, look.extra.y, s === 1);
+  return cells;
+}
+/* how many pixels stick out past the invader on each side */
+function lookRoom(cells) {
+  const o = {l: 0, r: 0, t: 0, b: 0};
+  for (const [x, y] of cells) { o.l = Math.max(o.l, -x); o.r = Math.max(o.r, x - 10); o.t = Math.max(o.t, -y); o.b = Math.max(o.b, y - 7); }
+  return o;
+}
+/* the map centers the whole picture on the spot; this moves it so the invader itself is there (2 map pixels for each of ours) */
+const lookShift = (s, f) => { const o = lookRoom(lookCells(s, 0, lookFor(s, f))); return [o.r - o.l, o.b - o.t]; };
+/* an invader with everything it wears. The picture grows when something sticks out */
+function drawLook(canvas, s, {f = false, scale = 4, outline = true, pose = 0, look = lookFor(s, f)} = {}) {
+  const cells = lookCells(s, pose, look), {l, r, t, b} = lookRoom(cells);
+  canvas.width = (13 + l + r) * scale; canvas.height = (10 + t + b) * scale;
+  canvas.classList.toggle("hat", l + r + t + b > 0);
   const g = canvas.getContext("2d");
   g.globalAlpha = f ? .5 : 1;
-  if (outline) { g.fillStyle = look.edge ? look.edge.ink[0] : "#fff"; cells.forEach(([x, y]) => g.fillRect(x * scale, (y + room) * scale, 3 * scale, 3 * scale)); }
+  if (outline) { g.fillStyle = look.edge ? look.edge.ink[0] : "#fff"; cells.forEach(([x, y]) => g.fillRect((x + l) * scale, (y + t) * scale, 3 * scale, 3 * scale)); }
   const top = new Map(cells.map(c => [c[0] + "," + c[1], c]));   // clothes cover what’s under them, also when faded
-  top.forEach(([x, y, c]) => { g.fillStyle = c; g.fillRect((x + 1) * scale, (y + 1 + room) * scale, scale, scale); });
+  top.forEach(([x, y, c]) => { g.fillStyle = c; g.fillRect((x + 1 + l) * scale, (y + 1 + t) * scale, scale, scale); });
   if (f) {   // the mark across a flashed one
     const m = look.mark?.m || TICK;
     g.globalAlpha = 1;
     [["#fff", 1], [look.mark ? look.mark.ink[0] : "#1f9d4c", 0]].forEach(([c, e]) => {
       g.fillStyle = c;
-      m.forEach((row, y) => [...row].forEach((q, x) => { if (q === "X") g.fillRect((3 + x - e) * scale, (2 + y - e + room) * scale, (1 + 2 * e) * scale, (1 + 2 * e) * scale); }));
+      m.forEach((row, y) => [...row].forEach((q, x) => { if (q === "X") g.fillRect((3 + x - e + l) * scale, (2 + y - e + t) * scale, (1 + 2 * e) * scale, (1 + 2 * e) * scale); }));
     });
   }
   return canvas;
@@ -1571,16 +1602,24 @@ const appIcon = () => shop.icon && usable.has(shop.icon) ? ITEM.get(shop.icon) :
 function drawAppIcon(canvas, item, size = 180) {
   const inv = drawLook(document.createElement("canvas"), 0, {scale: 1, outline: false, look: {color: {ink: item.ink}, hat: item.hat ? ITEM.get(item.hat) : null}});
   canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d"), cell = Math.floor(size / (item.hat ? 16 : 14)), rows = item.hat ? 15 : 8;
-  g.fillStyle = item.bg; g.fillRect(0, 0, size, size);
+  const g = canvas.getContext("2d"), w = inv.width - 2, h = inv.height - 2, mid = size / 2;
+  const cell = item.radar ? Math.max(1, Math.round(size * .44 / w)) : Math.floor(size / (Math.max(w, h) + 3));
+  if (Array.isArray(item.bg)) { const c = g.createLinearGradient(0, 0, 0, size); item.bg.forEach((x, i) => c.addColorStop(i / (item.bg.length - 1), x)); g.fillStyle = c; } else g.fillStyle = item.bg;
+  g.fillRect(0, 0, size, size);
+  if (item.radar) {
+    // the beam, a fan that fades out behind its edge
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(73,224,200,${(.5 * (1 - i / 60) ** 1.6).toFixed(3)})`; g.beginPath(); g.moveTo(mid, mid); g.arc(mid, mid, size * .43, -Math.PI / 5 - (i + 1.3) * .025, -Math.PI / 5 - i * .025); g.fill(); }
+    [[.43, .95], [.33, .5]].forEach(([k, a]) => { g.strokeStyle = `rgba(73,224,200,${a})`; g.lineWidth = size * .022; g.beginPath(); g.arc(mid, mid, size * k, 0, 7); g.stroke(); });
+    [[.27, .29, .03], [.76, .7, .024]].forEach(([x, y, k]) => { g.fillStyle = "#ff44e9"; g.beginPath(); g.arc(size * x, size * y, size * k, 0, 7); g.fill(); });
+  }
   g.imageSmoothingEnabled = false;
-  g.drawImage(inv, 1, 1, 11, rows, Math.round((size - 11 * cell) / 2), Math.round((size - rows * cell) / 2), 11 * cell, rows * cell);
+  g.drawImage(inv, 1, 1, w, h, Math.round((size - w * cell) / 2), Math.round((size - h * cell) / 2), w * cell, h * cell);
   return canvas;
 }
 function drawLogo() {
   const box = $("#drLogo"), it = appIcon();
   box.replaceChildren(drawAppIcon(document.createElement("canvas"), it, 120));
-  box.style.background = it.bg;
+  box.style.background = [].concat(it.bg)[0];
 }
 /* redraw everything that shows invaders */
 function looksChanged() {
@@ -1588,6 +1627,7 @@ function looksChanged() {
   if (map.getLayer("inv")) {
     addSprites();
     map.setLayoutProperty("inv", "icon-image", invImage());
+    map.setLayoutProperty("inv", "icon-offset", invShift());
     map.getSource("inv")?.setData(buildGeoJSON());
     setOpenInvader(openV);
     map.listImages().filter(n => /^inv-/.test(n) && !n.startsWith(`inv-${lookVer}-`)).forEach(n => { try { map.removeImage(n); } catch {} });
@@ -1628,15 +1668,16 @@ function openCustomize(type = custType) {
   custType = type;
   const isIcon = type === "icon", mine = shop.look[type] || {};
   const option = (slot, id, name, on, locked) => `<button class="opt" data-slot="${slot}" data-opt="${id}" aria-pressed="${on}" ${locked ? "data-locked" : ""}><span class="pic"></span><small>${locked ? "🔒 " : ""}${esc(name)}</small></button>`;
+  const plain = slot => ["hat", "face", "extra"].includes(slot) ? "None" : "Original";
   const more = slot => `<button class="opt more" data-more="${slot}"><span class="pic">＋</span><small>Shop</small></button>`;
   const ownedIn = slot => shop.owned.map(o => ITEM.get(o[0])).filter(x => x.slot === slot);
   const rows = isIcon ? `<div class="opts wrap">${option("icon", "", "Classic", appIcon() === ICON_CLASSIC)}${ownedIn("icon").map(x => option("icon", x.id, x.name, appIcon() === x, !usable.has(x.id))).join("")}${more("icon")}</div>
       <p class="small">This changes the icon in the menu straight away. An iPhone can’t change an icon that’s already on the Home Screen, so you’d add the app again with the new one.</p>
       <div class="actions" style="margin:12px 0 4px"><button class="btn ghost" id="icoHome">Put it on my Home Screen</button></div>`
     : slotsFor(type).map(slot => { const cur = mine[slot]; return `<p class="label">${SLOTS.find(s => s[0] === slot)[1]}</p><div class="opts">
-        ${option(slot, "", type === "f" && slot !== "mark" ? "As before" : "Original", cur === undefined)}${type === "f" && slot !== "mark" ? option(slot, "none", slot === "hat" || slot === "face" ? "None" : "Original", cur === "none") : ""}
+        ${option(slot, "", type === "f" && slot !== "mark" ? "Match OK" : plain(slot), cur === undefined)}${type === "f" && slot !== "mark" ? option(slot, "none", plain(slot), cur === "none") : ""}
         ${ownedIn(slot).map(x => option(slot, x.id, x.name, cur === x.id, !usable.has(x.id))).join("")}${more(slot)}</div>`; }).join("")
-      + (type === "f" ? `<p class="small">“As before” keeps what the invader wore before you flashed it.</p>` : "") + `<div class="actions" style="margin:14px 0 4px"><button class="btn ghost" id="custAll">Use this look for every type</button></div>`;
+      + (type === "f" ? `<p class="small">“Match OK” means flashing doesn’t change how an invader looks. Damaged and destroyed ones keep their own look.</p>` : "") + `<div class="actions" style="margin:14px 0 4px"><button class="btn ghost" id="custAll">Use this look for every type</button></div>`;
   const top = sheetFor?.type === "customize" && sheet.classList.contains("open") ? sheet.scrollTop : 0, side = {};
   sheet.querySelectorAll(".opts").forEach((o, i) => side[i] = o.scrollLeft);
   openSheet("customize", `<div class="sh-head cust-head"><p class="sh-title" style="flex:1">Customize</p>${balancePill()}<button class="btn primary small" id="toShop">Shop</button><button class="sh-close" aria-label="Close">✕</button></div>
@@ -1755,7 +1796,7 @@ function buildGeoJSON() {
     if (prefs.hideFlashed && f) continue;
     if (!pointsOk(v)) continue;
     features.push({type: "Feature", geometry: {type: "Point", coordinates: [v.lng, v.lat]},
-      properties: {id: v.id, s: v.s, f: f ? 1 : 0, k: (f ? 0 : 10) + (4 - v.s), h: hatted(v.s, f) ? 1 : 0}});
+      properties: {id: v.id, s: v.s, f: f ? 1 : 0, k: (f ? 0 : 10) + (4 - v.s)}});
   }
   return {type: "FeatureCollection", features};
 }
@@ -1771,7 +1812,9 @@ function addSprites() {
   });
 }
 const invImage = () => ["concat", `inv-${lookVer}-`, ["to-string", ["get", "s"]], "-", ["to-string", ["get", "f"]]];
-const HAT_SHIFT = ["case", ["==", ["get", "h"], 1], ["literal", [0, -HAT_ROOM]], ["literal", [0, 0]]];   // half of the room above, 2 px a row
+const invShift = () => ["match", ["concat", ["to-string", ["get", "s"]], "-", ["to-string", ["get", "f"]]],
+  ...S_COLOR.flatMap((_, i) => [0, 1].flatMap(f => [`${i}-${f}`, ["literal", lookShift(i, !!f)]])), ["literal", [0, 0]]];
+const openShift = () => breathes(openV) ? lookShift(openV.s, false) : [0, 0];
 /* groups are only for far-out views: from zoom 8 (a whole city on a phone) every invader is on the map by itself,
    drawn smaller the further out you are */
 const GROUP_MAX_ZOOM = 7, ICON_SIZE = ["interpolate", ["linear"], ["zoom"], 8, .45, 10, .58, 12, .7, 16, 1, 19, 1.35];
@@ -1801,13 +1844,13 @@ function addLayers() {
   }
   if (!map.getLayer("inv")) {
     map.addLayer({id: "inv", type: "symbol", source: "inv", filter: ["!", ["has", "point_count"]],
-      layout: {"icon-image": invImage(), "icon-offset": HAT_SHIFT,
+      layout: {"icon-image": invImage(), "icon-offset": invShift(),
         "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["get", "k"],
         "icon-size": ICON_SIZE},
       paint: {"icon-opacity": focusIds ? ["case", ["in", ["get", "id"], ["literal", focusIds]], 1, .28] : 1}});
   }
   if (!map.getLayer("open")) map.addLayer({id: "open", type: "symbol", source: "open",
-    layout: {"icon-image": openImage(), "icon-offset": HAT_SHIFT, "icon-allow-overlap": true, "icon-ignore-placement": true,
+    layout: {"icon-image": openImage(), "icon-offset": openShift(), "icon-allow-overlap": true, "icon-ignore-placement": true,
       "icon-size": ICON_SIZE}});
   map.setFilter("inv", invFilter());
   resetClusters();
@@ -1817,7 +1860,7 @@ function addLayers() {
 let openV = null, pose = 0;
 const breathes = v => v && v.s !== 2 && !flashed.has(v.id);
 function openGeo() {
-  return breathes(openV) ? {type: "FeatureCollection", features: [{type: "Feature", properties: {h: hatted(openV.s, false) ? 1 : 0},
+  return breathes(openV) ? {type: "FeatureCollection", features: [{type: "Feature", properties: {},
     geometry: {type: "Point", coordinates: [openV.lng, openV.lat]}}]} : EMPTY;
 }
 const openImage = () => `inv-${lookVer}-` + (breathes(openV) ? `${openV.s}-0${pose ? "-b" : ""}` : "0-0");
@@ -1825,7 +1868,7 @@ const invFilter = () => breathes(openV) ? ["all", ["!", ["has", "point_count"]],
 function setOpenInvader(v) {
   openV = v; pose = 0;
   map.getSource("open")?.setData(openGeo());
-  if (map.getLayer("open")) { map.setLayoutProperty("open", "icon-image", openImage()); map.setFilter("inv", invFilter()); }
+  if (map.getLayer("open")) { map.setLayoutProperty("open", "icon-image", openImage()); map.setLayoutProperty("open", "icon-offset", openShift()); map.setFilter("inv", invFilter()); }
 }
 setInterval(() => {
   if (!breathes(openV) || document.hidden || REDUCE_MOTION.matches) return;
