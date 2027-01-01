@@ -8,6 +8,7 @@ A web app for finding Space Invader mosaics on a map. Open `index.html` in a bro
 - `invaders.json`: mosaic locations and statuses, refreshed daily by `.github/workflows/update-invaders.yml` using `scripts/update_invaders.py`
 - `photos.json`: links to photos on Invader Spotter, made by `scripts/build_photos.py`
 - `manifest.webmanifest`, `*.png`: Home Screen app support
+- `icons/`: the other app icons, and a manifest for each
 - `sw.js`: keeps the app and invader data for offline use
 - `CHANGELOG.md`: what changed in each version
 

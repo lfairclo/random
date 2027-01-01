@@ -2,6 +2,17 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.19.0 (1 January 2027)
+
+### Added
+- **Customize.** A third button above the search bar opens it. Choose colors, hats, faces, bodies and outlines for OK, damaged, destroyed, hidden and flashed invaders, and the mark on flashed ones.
+- **Shop.** Invaders you mark as flashed give you their points, and items cost points. Purchases can't be refunded. Unmarking an invader takes its points away. If that leaves you in debt, your newest items are locked until you've flashed enough to pay it off.
+- **App icons.** The icon in the menu changes straight away. For the Home Screen the app has to be added again, and there are steps for that.
+- Backups include your items and looks.
+
+### Changed
+- Nearby, Routes and Customize share the width of the screen.
+
 ## 2.18.1 (1 January 2027)
 
 ### Added
