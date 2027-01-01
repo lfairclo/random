@@ -2,6 +2,14 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.18.0 (1 January 2027)
+
+### Added
+- **Update notes.** When a new version is out, the app says so, lists everything new since the version you're on, and has a button to update. If you choose Later, it updates the next time you open it and shows the list then.
+
+### Changed
+- The app no longer reloads by itself when it finds a new version.
+
 ## 2.17.1 (1 January 2027)
 
 ### Fixed

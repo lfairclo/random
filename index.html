@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.17.1";
+window.APP_VERSION = "2.18.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -493,6 +493,7 @@ body.areas-on .cl{opacity:.25!important;pointer-events:none}   /* let the route 
 .wn-list .wi svg{width:20px;height:20px}
 .wn-list b{display:block;font-size:15px;color:var(--ink);margin-bottom:1px}
 .wn-list div span{font-size:14px;line-height:1.4;color:var(--ink-2)}
+.wn-scroll{max-height:38vh;overflow:auto;-webkit-overflow-scrolling:touch}
 .wn-tag{display:inline-block;font:700 12px var(--pixel);color:var(--pink);background:var(--charcoal);border-radius:var(--pill);padding:4px 10px;margin-top:12px}
 /* saved routes */
 .srow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
@@ -569,6 +570,25 @@ html.rnd body.drawer-open #drawer{transform:none}
 </style>
 </head>
 <body>
+<!-- What's new, newest first: [version, icon, title, text]. Add a line for each feature with the version it comes in.
+     An older copy of the app reads this from the new page to say what an update brings, so keep it valid JSON. -->
+<script type="application/json" id="news">
+[
+["2.18.0", "🔔", "Update notes", "When there’s a new version, you get a note with everything that’s new since yours, and a button to update."],
+["2.17.1", "🔧", "Full screen on iPhone", "Fixed the empty strip at the bottom of the Home Screen app."],
+["2.17.0", "🛸", "They’re landing", "An animation plays when you open the app. Tap to skip it, or turn it off in Map & settings."],
+["2.16.0", "🛰️", "Offline maps in the menu", "Open the menu to save a city. If you open the app with no connection, it tells you what you can still use."],
+["2.15.0", "📴", "Works offline", "The app and all invaders are saved on your device. Save a city’s streets in Menu → Offline maps."],
+["2.14.0", "🚦", "Traffic and leaving times", "Driving times now include traffic. Leave now, or pick a day and time on the route."],
+["2.13.0", "📷", "Real photos", "Tap an invader, then Photos, to see it in the street and close up. Pictures come from Invader Spotter."],
+["2.12.0", "🚩", "Start at an invader", "When you pick your own invaders, start where you are, at the best invader for a short route, or at one you choose."],
+["2.12.0", "🚗", "Driving routes", "Switch any route between walking and driving, with driving directions and time to park."],
+["2.11.0", "📍", "Search for an address", "Type a street, address or place into the search bar to jump there and see the invaders around it."],
+["2.11.0", "👾", "Invaders sooner, groups later", "A whole city now shows its invaders one by one. Groups are only for zoomed-out views, and tapping one fits all its invaders on the screen."],
+["2.11.0", "🔢", "Two numbers on groups again", "Pink for invaders still up, grey for destroyed."],
+["2.11.0", "🗺️", "Map styles keep your invaders", "Changing between Streets, Light, Dark and Satellite no longer makes them disappear."]
+]
+</script>
 <script>
 /* ================= opening animation =================
    The mothership crosses space, dives to Earth and beams invaders down into a city. It plays while the app
@@ -1062,26 +1082,31 @@ const learned = store.get("glyphs2", {});   // glyphs learned from the user's ow
 for (const [key, ch] of Object.entries(learned)) (GLYPH_TEMPLATES[ch] = GLYPH_TEMPLATES[ch] || []).push(key);
 
 /* ================= updates ================= */
-let lastUpdateCheck = 0;
+let lastUpdateCheck = 0, pendingUpdate = null, notedAt = 0, notedFor = "";
+/* is version a newer than b? "2.10.0" is newer than "2.9.1" */
+function newer(a, b) {
+  const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+function readNews(text) { try { return JSON.parse(text).filter(n => Array.isArray(n) && n.length >= 4); } catch { return []; } }
+const newsSince = (news, version) => news.filter(n => newer(n[0], version));
 async function checkForUpdate() {
   if (location.protocol === "file:" || Date.now() - lastUpdateCheck < 5 * 60e3) return;
   lastUpdateCheck = Date.now();
   try {
     const r = await fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"});
     if (!r.ok) return;
-    const m = (await r.text()).match(/APP_VERSION = "([^"]+)"/);
-    if (!m || m[1] === window.APP_VERSION) return;
-    let tried = null; try { tried = sessionStorage.getItem("invader-radar:reloadedFor"); } catch {}
-    if (tried === m[1]) return;                      // already reloaded once for this version
-    try { sessionStorage.setItem("invader-radar:reloadedFor", m[1]); } catch {}
-    if (nav) { toast("An update is ready. It installs when you finish this route."); pendingUpdate = true; }
-    else {
-      while ($("#boot")) await new Promise(res => setTimeout(res, 300));   // not in the middle of the opening animation
-      location.reload();
-    }
+    const html = await r.text(), v = html.match(/APP_VERSION = "([^"]+)"/)?.[1];
+    if (!v || !newer(v, window.APP_VERSION)) return;
+    if (notedFor === v && Date.now() - notedAt < 24 * 3600e3) return;   // they chose Later; ask again tomorrow
+    notedFor = v; notedAt = Date.now();
+    const waiting = !!pendingUpdate;
+    pendingUpdate = {version: v, news: readNews(html.match(/id="news">([\s\S]*?)<\/script>/)?.[1] || "[]")};
+    if (nav) toast("An update is ready. You’ll see what’s new when you finish this route.");
+    if (!waiting) whenFree(() => { const u = pendingUpdate; pendingUpdate = null; showUpdateNote(u.version, u.news); });
   } catch {}
 }
-let pendingUpdate = false;
 
 /* ================= offline =================
    sw.js keeps the app itself and invaders.json. This part keeps an eye on the connection, picks up new
@@ -3666,7 +3691,6 @@ function endNav() {
   if (prefs.awake) keepAwake();
   clearRouteDisplay();
   map.easeTo({padding: {bottom: 0}});
-  if (pendingUpdate) location.reload();
 }
 
 /* ================= first-run intro & Home Screen guide ================= */
@@ -3751,20 +3775,8 @@ function showInstall() {
     <div class="actions"><button class="btn primary" id="mOk">Done</button></div>`, () => store.set("installSeen", true));
   $("#mOk").onclick = () => { store.set("installSeen", true); closeModal(); };
 }
-/* "What's new" — only opens from the menu, never by itself. For a future update: add to the top of this list. */
-const WHATS_NEW = [
-  ["🛸", "They’re landing", "An animation plays when you open the app. Tap to skip it, or turn it off in Map & settings."],
-  ["🛰️", "Offline maps in the menu", "Open the menu to save a city. If you open the app with no connection, it tells you what you can still use."],
-  ["📴", "Works offline", "The app and all invaders are saved on your device. Save a city’s streets in Menu → Offline maps."],
-  ["🚦", "Traffic and leaving times", "Driving times now include traffic. Leave now, or pick a day and time on the route."],
-  ["📷", "Real photos", "Tap an invader, then Photos, to see it in the street and close up. Pictures come from Invader Spotter."],
-  ["🚩", "Start at an invader", "When you pick your own invaders, start where you are, at the best invader for a short route, or at one you choose."],
-  ["🚗", "Driving routes", "Switch any route between walking and driving, with driving directions and time to park."],
-  ["📍", "Search for an address", "Type a street, address or place into the search bar to jump there and see the invaders around it."],
-  ["👾", "Invaders sooner, groups later", "A whole city now shows its invaders one by one. Groups are only for zoomed-out views, and tapping one fits all its invaders on the screen."],
-  ["🔢", "Two numbers on groups again", "Pink for invaders still up, grey for destroyed."],
-  ["🗺️", "Map styles keep your invaders", "Changing between Streets, Light, Dark and Satellite no longer makes them disappear."]
-];
+/* "What's new" in the menu. For a future update, add to the list at the top of <body>. */
+const WHATS_NEW = readNews(document.getElementById("news").textContent);
 const WHATS_NEW_210 = [
   [`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`, "Search at the bottom", "The search bar, your location button and the Nearby and Routes buttons now sit at the bottom, in easy reach of your thumb."],
   [`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 16h11"/></svg>`, "A new side menu", "Tap the button in the top-left corner for your progress, saved routes, importing, settings and help, all in one list."],
@@ -3795,9 +3807,9 @@ function showWhatsNew() {
   const li = ([i, h, s]) => `<li><span class="wi" aria-hidden="true">${i}</span><div><b>${h}</b><span>${s}</span></div></li>`;
   const card = openModal(`
     ${bigIcon("")}
-    <span class="wn-tag">NEW IN ${esc(window.APP_VERSION)}</span>
+    <span class="wn-tag">VERSION ${esc(window.APP_VERSION)}</span>
     <h3>What’s new in Invader Radar</h3>
-    <ul class="wn-list">${WHATS_NEW.map(li).join("")}</ul>
+    <ul class="wn-list">${newsList(WHATS_NEW)}</ul>
     <p class="label" style="margin:0 0 4px">A new look</p><ul class="wn-list">${WHATS_NEW_210.map(li).join("")}</ul>
     <p class="label" style="margin:0 0 4px">Better suggested routes</p><ul class="wn-list">${WHATS_NEW_ROUTES.map(li).join("")}</ul>
     <p class="label" style="margin:0 0 4px">Also new recently</p><ul class="wn-list">${WHATS_NEW_28.map(li).join("")}</ul>
@@ -3806,6 +3818,46 @@ function showWhatsNew() {
   $("#wnOk").onclick = closeModal;
 }
 if (!store.get("introSeen", false)) setTimeout(showIntro, 700);   // first run only
+
+/* ---------- update notes ---------- */
+const newsList = list => list.map(n => `<li><span class="wi" aria-hidden="true">${esc(n[1])}</span><div><b>${esc(n[2])}</b><span>${esc(n[3])}</span></div></li>`).join("");
+const noteIcon = card => card.querySelector(".modal-ico").appendChild(drawInvader(document.createElement("canvas"), S_COLOR[0], {scale: 4, outline: null}));
+/* a good moment to show one: nothing else open, and not in the middle of something */
+const noteFree = () => !nav && !selecting && !saving && !$("#boot") && !modal.classList.contains("open") && !document.hidden;
+function whenFree(fn) { if (noteFree()) fn(); else setTimeout(whenFree, 1000, fn); }
+/* a newer version is out: say what it brings, and let them choose when to switch */
+function showUpdateNote(version, news) {
+  const list = newsSince(news, window.APP_VERSION);
+  const card = openModal(`${bigIcon("")}<span class="wn-tag">${esc(window.APP_VERSION)} → ${esc(version)}</span>
+    <h3>An update is ready</h3>
+    <p>${list.length ? "Here’s everything new since your version:" : "It has small fixes and improvements."}</p>
+    <ul class="wn-list wn-scroll">${newsList(list)}</ul>
+    <div class="actions"><button class="btn ghost" id="upLater">Later</button><button class="btn primary" id="upNow">Update now</button></div>
+    <p class="intro-fine" style="margin:12px 0 0">It takes a few seconds, and your flashed invaders and routes stay. If you choose Later, it updates the next time you open the app.</p>`);
+  noteIcon(card);
+  $("#upLater").onclick = closeModal;
+  $("#upNow").onclick = () => {
+    $("#upNow").disabled = true; $("#upNow").textContent = "Updating…";
+    store.set("newsSeen", version);   // they've just read it
+    location.reload();
+  };
+}
+/* the new version opened by itself (after Later, or a fresh open): show the same list once */
+function showUpdated(from) {
+  const list = newsSince(WHATS_NEW, from);
+  store.set("newsSeen", window.APP_VERSION);
+  if (!list.length) return;
+  noteIcon(openModal(`${bigIcon("")}<span class="wn-tag">VERSION ${esc(window.APP_VERSION)}</span>
+    <h3>Invader Radar was updated</h3><p>Here’s what’s new since you last opened it:</p>
+    <ul class="wn-list wn-scroll">${newsList(list)}</ul>
+    <div class="actions"><button class="btn primary" id="upOk">Let’s go</button></div>`));
+  $("#upOk").onclick = closeModal;
+}
+if (!store.get("introSeen", false)) store.set("newsSeen", window.APP_VERSION);   // everything is new to them
+else {
+  const from = store.get("newsSeen", "2.17.1");   // versions before these notes didn't keep track
+  if (newer(window.APP_VERSION, from)) setTimeout(whenFree, 1200, () => showUpdated(from));
+}
 
 /* ================= opened without a connection ================= */
 /* an invader calls its ship from a little computer, gets no answer, and tries again. Drawn on a 160 x 92 pixel grid. */
