@@ -2,6 +2,11 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.18.1 (1 January 2027)
+
+### Added
+- A small looping animation in the update windows and What's new: an invader downloads a hat, and there are three to collect.
+
 ## 2.18.0 (1 January 2027)
 
 ### Added

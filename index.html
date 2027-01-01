@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.18.0";
+window.APP_VERSION = "2.18.1";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -461,8 +461,10 @@ body.areas-on .cl{opacity:.25!important;pointer-events:none}   /* let the route 
 #passby .pb-x{margin-left:auto;width:28px;height:28px;border-radius:50%;background:var(--fill-2);flex:none;align-self:flex-start}
 #passby .actions{margin-top:12px}
 /* opened without a connection */
-#offAnim{display:block;width:100%;height:auto;border-radius:var(--r-md);image-rendering:pixelated}
-#modal #offWin h3{margin-top:16px}
+.scene{display:block;width:100%;height:auto;border-radius:var(--r-md);image-rendering:pixelated}
+#modal .scene ~ h3{margin-top:16px}
+#modal .scene ~ .wn-tag{margin-top:16px}
+#modal .scene ~ .wn-tag + h3{margin-top:10px}
 #offWin b{color:var(--ink)}
 .off-list{max-height:30vh;overflow:auto}
 .off-list .row{width:100%}
@@ -493,7 +495,7 @@ body.areas-on .cl{opacity:.25!important;pointer-events:none}   /* let the route 
 .wn-list .wi svg{width:20px;height:20px}
 .wn-list b{display:block;font-size:15px;color:var(--ink);margin-bottom:1px}
 .wn-list div span{font-size:14px;line-height:1.4;color:var(--ink-2)}
-.wn-scroll{max-height:38vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.wn-scroll{max-height:27vh;overflow:auto;-webkit-overflow-scrolling:touch}
 .wn-tag{display:inline-block;font:700 12px var(--pixel);color:var(--pink);background:var(--charcoal);border-radius:var(--pill);padding:4px 10px;margin-top:12px}
 /* saved routes */
 .srow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
@@ -574,6 +576,7 @@ html.rnd body.drawer-open #drawer{transform:none}
      An older copy of the app reads this from the new page to say what an update brings, so keep it valid JSON. -->
 <script type="application/json" id="news">
 [
+["2.18.1", "🎩", "New hats", "An invader downloads the update with you. See it any time in Menu → What’s new."],
 ["2.18.0", "🔔", "Update notes", "When there’s a new version, you get a note with everything that’s new since yours, and a button to update."],
 ["2.17.1", "🔧", "Full screen on iPhone", "Fixed the empty strip at the bottom of the Home Screen app."],
 ["2.17.0", "🛸", "They’re landing", "An animation plays when you open the app. Tap to skip it, or turn it off in Map & settings."],
@@ -3806,7 +3809,7 @@ const WHATS_NEW_28 = [
 function showWhatsNew() {
   const li = ([i, h, s]) => `<li><span class="wi" aria-hidden="true">${i}</span><div><b>${h}</b><span>${s}</span></div></li>`;
   const card = openModal(`
-    ${bigIcon("")}
+    ${updateScene}
     <span class="wn-tag">VERSION ${esc(window.APP_VERSION)}</span>
     <h3>What’s new in Invader Radar</h3>
     <ul class="wn-list">${newsList(WHATS_NEW)}</ul>
@@ -3814,27 +3817,27 @@ function showWhatsNew() {
     <p class="label" style="margin:0 0 4px">Better suggested routes</p><ul class="wn-list">${WHATS_NEW_ROUTES.map(li).join("")}</ul>
     <p class="label" style="margin:0 0 4px">Also new recently</p><ul class="wn-list">${WHATS_NEW_28.map(li).join("")}</ul>
     <div class="actions"><button class="btn primary" id="wnOk">Let’s go</button></div>`);
-  card.querySelector(".modal-ico").appendChild(drawInvader(document.createElement("canvas"), S_COLOR[0], {scale: 4, outline: null}));
+  playNote(card);
   $("#wnOk").onclick = closeModal;
 }
 if (!store.get("introSeen", false)) setTimeout(showIntro, 700);   // first run only
 
 /* ---------- update notes ---------- */
 const newsList = list => list.map(n => `<li><span class="wi" aria-hidden="true">${esc(n[1])}</span><div><b>${esc(n[2])}</b><span>${esc(n[3])}</span></div></li>`).join("");
-const noteIcon = card => card.querySelector(".modal-ico").appendChild(drawInvader(document.createElement("canvas"), S_COLOR[0], {scale: 4, outline: null}));
+const playNote = card => playScene(card.querySelector(".scene"), drawDownload, 5);
 /* a good moment to show one: nothing else open, and not in the middle of something */
 const noteFree = () => !nav && !selecting && !saving && !$("#boot") && !modal.classList.contains("open") && !document.hidden;
 function whenFree(fn) { if (noteFree()) fn(); else setTimeout(whenFree, 1000, fn); }
 /* a newer version is out: say what it brings, and let them choose when to switch */
 function showUpdateNote(version, news) {
   const list = newsSince(news, window.APP_VERSION);
-  const card = openModal(`${bigIcon("")}<span class="wn-tag">${esc(window.APP_VERSION)} → ${esc(version)}</span>
+  const card = openModal(`${updateScene}<span class="wn-tag">${esc(window.APP_VERSION)} → ${esc(version)}</span>
     <h3>An update is ready</h3>
     <p>${list.length ? "Here’s everything new since your version:" : "It has small fixes and improvements."}</p>
     <ul class="wn-list wn-scroll">${newsList(list)}</ul>
     <div class="actions"><button class="btn ghost" id="upLater">Later</button><button class="btn primary" id="upNow">Update now</button></div>
     <p class="intro-fine" style="margin:12px 0 0">It takes a few seconds, and your flashed invaders and routes stay. If you choose Later, it updates the next time you open the app.</p>`);
-  noteIcon(card);
+  playNote(card);
   $("#upLater").onclick = closeModal;
   $("#upNow").onclick = () => {
     $("#upNow").disabled = true; $("#upNow").textContent = "Updating…";
@@ -3847,7 +3850,7 @@ function showUpdated(from) {
   const list = newsSince(WHATS_NEW, from);
   store.set("newsSeen", window.APP_VERSION);
   if (!list.length) return;
-  noteIcon(openModal(`${bigIcon("")}<span class="wn-tag">VERSION ${esc(window.APP_VERSION)}</span>
+  playNote(openModal(`${updateScene}<span class="wn-tag">VERSION ${esc(window.APP_VERSION)}</span>
     <h3>Invader Radar was updated</h3><p>Here’s what’s new since you last opened it:</p>
     <ul class="wn-list wn-scroll">${newsList(list)}</ul>
     <div class="actions"><button class="btn primary" id="upOk">Let’s go</button></div>`));
@@ -3860,6 +3863,83 @@ else {
 }
 
 /* ================= opened without a connection ================= */
+/* the desk and computer in both little scenes; the screen is 26 x 18 at 58, 36 */
+function drawDesk(px) {
+  px("#8a5a3c", 16, 63, 76, 3); px("#6b442d", 16, 66, 76, 1); px("#6b442d", 20, 67, 3, 15); px("#6b442d", 85, 67, 3, 15);
+  px("#4b4563", 40, 61, 12, 2);
+  px("#d8d3c4", 55, 33, 32, 25); px("#a9a493", 55, 57, 32, 1); px("#a9a493", 66, 58, 10, 3); px("#d8d3c4", 61, 61, 20, 2);
+}
+/* plays a scene until its window closes. About 15 frames a second suits pixel art, and the battery */
+function playScene(canvas, draw, still) {
+  const g = canvas.getContext("2d");
+  if (REDUCE_MOTION.matches) { draw(g, still); return; }
+  const t0 = performance.now(); let last = -1;
+  const step = now => {
+    if (!canvas.isConnected || !modal.classList.contains("open")) return;
+    const f = Math.floor((now - t0) / 66);
+    if (f !== last) { last = f; draw(g, Math.max(0, f) * .066); }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+/* an invader downloads something, and out of the computer pops a new hat. Then it all goes up in smoke. */
+const HATS = [
+  {ink: {k: "#0b0910", h: "#8f8bb0", r: "#ff3b6b"}, rows: [".kkhkkkkk.", ".kkhkkkkk.", ".kkhkkkkk.", ".kkhkkkkk.", ".rrrrrrrr.", ".kkhkkkkk.", "kkkkkkkkkk"]},
+  {ink: {y: "#ffd24a", o: "#e39a1c", r: "#ff3b6b", b: "#8ad7ff"}, rows: ["y...yy...y", "yy..yy..yy", "yyyyyyyyyy", "yryybbyyry", "oooooooooo"]},
+  {ink: {w: "#ffffff", p: "#7a5af5", c: "#8ad7ff"}, rows: ["....ww....", "....ww....", "....pp....", "...pccp...", "...pppp...", "..ccppcc..", "..pppppp..", ".ppccccpp."]}
+];
+const SMOKE = Array.from({length: 30}, (_, i) => {   // scattered over the invader, the desk and the computer
+  const n = k => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  return [(i % 6) * 19 + 2 + n(1) * 14, Math.floor(i / 6) * 15 + 12 + n(2) * 10, 9 + n(3) * 7, n(4)];
+});
+function drawDownload(g, time) {
+  const px = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  const LOOP = 7.4, DONE = 3.2, CATCH = 4.3, POOF = 6.1, CLEAR = 6.7;
+  const hat = HATS[Math.floor(time / LOOP) % HATS.length], t = time % LOOP, beat = Math.floor(t * 5);
+  const u = t < CLEAR ? t : 0;   // behind the smoke, everything is back to the start
+  // the room: a wall, a window with the night outside, a picture, the floor
+  px("#2f2350", 0, 0, 160, 92); for (let x = 0; x < 160; x += 16) px("#33275a", x, 0, 8, 82);
+  px("#1d1535", 0, 82, 160, 10); px("#4a3a78", 0, 80, 160, 2);
+  px("#8a7bb8", 108, 12, 40, 32); px("#0f0b1f", 110, 14, 36, 28);
+  for (let i = 0; i < 9; i++) px((i + beat) % 6 ? "#a79fd0" : "#ffffff", 112 + (i * 13) % 32, 16 + (i * 7) % 20);
+  px("#f4ecc8", 136, 18, 5, 5); px("#0f0b1f", 135, 17, 3, 3);
+  px("#8a7bb8", 127, 14, 2, 28); px("#8a7bb8", 110, 27, 36, 2);
+  px("#6b442d", 112, 72, 12, 10); px("#8a5a3c", 111, 70, 14, 3);   // a plant
+  [[117, 58, 2, 12], [113, 60, 3, 3], [115, 63, 3, 3], [120, 57, 3, 3], [118, 54, 3, 4], [121, 62, 3, 3]].forEach(l => px("#3ca86a", ...l));
+  drawDesk(px);
+  const k = Math.min(1, u / DONE), ready = u >= DONE;
+  px(ready && u < DONE + .15 ? "#ffffff" : "#10243a", 58, 36, 26, 18);
+  if (!ready) {
+    // an arrow dropping into a tray, and the bar, which gets stuck near the end like they always do
+    const ay = 38 + (beat % 3), bar = k < .6 ? k * 1.35 : k < .85 ? .81 : .81 + (k - .85) * 1.27;
+    px("#8ad7ff", 70, ay, 2, 4); px("#8ad7ff", 68, ay + 3, 6, 1); px("#8ad7ff", 69, ay + 4, 4, 1); px("#8ad7ff", 70, ay + 5, 2, 1);
+    px("#8ad7ff", 66, 45, 10, 1); px("#8ad7ff", 66, 43, 1, 2); px("#8ad7ff", 75, 43, 1, 2);
+    px("#2c4a68", 61, 49, 20, 3); px("#ff44e9", 61, 49, Math.round(20 * bar), 3);
+    for (let i = 0; i < 6; i++) { const f = (u * .9 + i / 6) % 1; px(i % 2 ? "#ff8ff2" : "#8ad7ff", 71 + Math.sin(f * 9 + i) * 5 * (1 - f), f * 31, 2, 2); }   // bits streaming in
+  } else if (u >= DONE + .15) [[63, 45], [64, 46], [65, 47], [66, 48], [67, 47], [68, 46], [69, 45], [70, 44], [71, 43], [72, 42], [73, 41], [74, 40]].forEach(([x, y]) => px("#3ce08a", x + 2, y, 2, 3));
+  if (!ready) px("#ff8ff2", 41 + beat * 5 % 10, 61);
+  // the invader: types, looks up, catches the hat, dances
+  const worn = u >= CATCH, squash = worn && u < CATCH + .2 ? 2 : 0, hop = worn && !squash ? Math.round(Math.abs(Math.sin((u - CATCH) * 6)) * 5) : 0;
+  const pose = (ready ? worn && beat % 2 : beat % 2) ? GLYPHS_B[0] : GLYPHS[0], iy = (ready ? 47 : 46 - beat % 2) - hop + squash;
+  pose.forEach((row, y) => [...row].forEach((c, x) => { if (c === "X") px("#ff44e9", 24 + x * 2, iy + y * 2, 2, 2); }));
+  if (u >= DONE + .2) {
+    const f = Math.min(1, (u - DONE - .2) / (CATCH - DONE - .2)), hh = hat.rows.length * 2;
+    const hx = worn ? 25 : 61 + (25 - 61) * f, hy = worn ? iy - hh + 4 : 34 - hh + (51 - 34) * f * f - Math.sin(f * Math.PI) * 20;
+    hat.rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== ".") px(hat.ink[c], hx + x * 2, hy + y * 2, 2, 2); }));
+    if (worn) for (let i = 0; i < 7; i++) if ((i + beat) % 3) {   // sparkles
+      const x = [12, 52, 8, 50, 20, 44, 34][i], y = [30, 26, 46, 42, 18, 16, 10][i], c = i % 2 ? "#ffd24a" : "#ffffff";
+      px(c, x, y); if ((i + beat) % 3 === 1) { px(c, x - 1, y); px(c, x + 1, y); px(c, x, y - 1); px(c, x, y + 1); }
+    }
+  }
+  // poof
+  const puff = t < POOF ? 0 : t < CLEAR ? (t - POOF) / (CLEAR - POOF) : 1 - (t - CLEAR) / (LOOP - CLEAR);
+  if (puff > 0) SMOKE.forEach(([x, y, size, late], i) => {
+    const rad = size * Math.min(1, Math.max(0, puff * 1.9 - late * .7)) * 1.35; if (rad < 1) return;
+    const up = t > CLEAR ? (t - CLEAR) * 16 : 0;
+    for (let j = -rad; j < rad; j += 2) { const w = Math.sqrt(rad * rad - j * j); px(["#ffffff", "#e9e2fb", "#cfc3ee"][i % 3], Math.round((x - w) / 2) * 2, Math.round((y + j - up) / 2) * 2, Math.max(2, Math.round(w) * 2), 2); }
+  });
+}
+const updateScene = `<canvas class="scene" width="160" height="92" role="img" aria-label="An invader downloading a new hat"></canvas>`;
 /* an invader calls its ship from a little computer, gets no answer, and tries again. Drawn on a 160 x 92 pixel grid. */
 function drawNoSignal(g, t) {
   const px = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
@@ -3892,10 +3972,7 @@ function drawNoSignal(g, t) {
   const pose = calling && beat % 2 ? GLYPHS_B[0] : GLYPHS[0], iy = calling ? 45 - (beat % 2) : 47;
   pose.forEach((row, y) => [...row].forEach((c, x) => { if (c === "X") px("#ff44e9", 24 + x * 2, iy + y * 2, 2, 2); }));
   if (!calling) { px("#8ad7ff", 47, 46 + Math.min(6, (t - CALL) * 5), 1, 2); }
-  // desk and computer
-  px("#8a5a3c", 16, 63, 76, 3); px("#6b442d", 16, 66, 76, 1); px("#6b442d", 20, 67, 3, 15); px("#6b442d", 85, 67, 3, 15);
-  px("#4b4563", 40, 61, 12, 2); if (calling) px("#ff8ff2", 41 + beat * 5 % 10, 61);
-  px("#d8d3c4", 55, 33, 32, 25); px("#a9a493", 55, 57, 32, 1); px("#a9a493", 66, 58, 10, 3); px("#d8d3c4", 61, 61, 20, 2);
+  drawDesk(px); if (calling) px("#ff8ff2", 41 + beat * 5 % 10, 61);
   px(calling ? "#0d2b22" : "#2b0d12", 58, 36, 26, 18);
   if (calling) {
     for (let x = 0; x < 24; x++) px("#3ce08a", 59 + x, 44 + Math.round(Math.sin(x * .8 + t * 12) * 3 * Math.sin(x / 23 * Math.PI)));
@@ -3905,7 +3982,7 @@ function drawNoSignal(g, t) {
 function showOfflineWindow() {
   const list = Object.entries(savedCities()).sort((a, b) => a[1].name.localeCompare(b[1].name));
   openModal(`<div id="offWin">
-    <canvas id="offAnim" width="160" height="92" role="img" aria-label="An invader calling its ship from a computer, and getting no signal"></canvas>
+    <canvas class="scene" id="offAnim" width="160" height="92" role="img" aria-label="An invader calling its ship from a computer, and getting no signal"></canvas>
     <h3>No connection</h3>
     <p>You are currently trying to use Invader Radar without Wi-Fi/data. Without downloaded maps you will be unable to view streets. However, you will still be able to see the locations and statuses of the invaders as they were when last updated (<b>${esc(syncText())}</b>).</p>
     <p class="label" style="margin:0 0 4px">Your downloaded cities</p>
@@ -3917,16 +3994,7 @@ function showOfflineWindow() {
     const c = cities.find(x => x.code === b.dataset.city); closeModal();
     if (c) map.fitBounds(c.bounds, {padding: 60, maxZoom: 15, duration: 1200});
   });
-  const g = $("#offAnim").getContext("2d");
-  if (REDUCE_MOTION.matches) { drawNoSignal(g, 5); return; }
-  const t0 = performance.now(); let last = -1;
-  const step = now => {
-    if (!g.canvas.isConnected || !modal.classList.contains("open")) return;
-    const f = Math.floor((now - t0) / 66);   // about 15 frames a second suits pixel art, and the battery
-    if (f !== last) { last = f; drawNoSignal(g, f * .066); }
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+  playScene($("#offAnim"), drawNoSignal, 5);
 }
 // only when there's really no connection, not when it's just slow
 if ((navigator.onLine === false || fromSaved === "1") && store.get("introSeen", false)) showOfflineWindow();
