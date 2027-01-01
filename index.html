@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.20.0";
+window.APP_VERSION = "2.20.1";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -524,6 +524,15 @@ canvas.hat{object-fit:contain}
 .cats{position:relative;display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;scrollbar-width:none}
 .cats button{flex:none;height:36px;padding:0 14px;border-radius:var(--pill);background:var(--fill-2);font-size:13px;font-weight:600;color:var(--ink)}
 .cats button[aria-pressed=true]{background:var(--ink-btn);color:var(--on-ink-btn)}
+.prev{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;margin-bottom:12px;border-radius:var(--r-md);background:var(--fill)}
+.prev button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:12px;min-width:0;color:var(--ink-2)}
+.prev button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.prev button:disabled{opacity:.35}
+.prev small{font-size:11px;font-weight:600}
+.prev .pic{height:34px}
+@media (max-width:359px){.prev{gap:2px;padding:3px}.prev small{font-size:9.5px}.cust-head{gap:6px!important}.cust-head .sh-title{font-size:19px}.cust-head .pts{font-size:12px}}
+.prev .pic canvas.hat{max-height:34px}
+.prev .pic canvas:not(.hat){max-height:26px}
 .goods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-bottom:8px}
 .good b{font-size:13px;line-height:1.2;text-align:center}
 .good small{font-weight:600}
@@ -621,6 +630,7 @@ html.rnd body.drawer-open #drawer{transform:none}
      An older copy of the app reads this from the new page to say what an update brings, so keep it valid JSON. -->
 <script type="application/json" id="news">
 [
+["2.20.1", "👀", "Try before you buy", "Switch the shop’s preview between OK, damaged, destroyed, hidden and flashed invaders."],
 ["2.20.0", "🎈", "Accessories", "New in the shop: balloons, an umbrella, a paintbrush and more to hold, and tile trails to leave behind."],
 ["2.20.0", "📱", "Three more app icons", "Black and white, dark gray, and a radar with an invader in the middle."],
 ["2.19.0", "🎨", "Customize your invaders", "Flash invaders to earn their points, then spend them in the shop on colors, hats, glasses, bodies and more, for each type of invader."],
@@ -1718,22 +1728,32 @@ function wear(type, slot, id) {
   else { const l = shop.look[type] = {...shop.look[type]}; if (id) l[slot] = id; else delete l[slot]; }
   saveShop(); looksChanged();
 }
+/* which type the shop shows things on; marks are only for flashed ones, and a heap can't wear a face or body */
+const previewType = slot => slot === "mark" ? "f" : slotsFor(custType).includes(slot) && custType !== "icon" ? custType : "0";
 function openShop(slot = shopSlot) {
+  const keep = sheetFor?.type === "shop" && shopSlot === slot && sheet.classList.contains("open") ? sheet.scrollTop : 0;
   shopSlot = slot;
+  const on = previewType(slot);
   const left = pointsEarned() - pointsSpent(), list = ITEMS.filter(x => x.slot === slot), again = sheetFor?.type === "shop", side = again ? sheet.querySelector(".cats")?.scrollLeft : 0;
   openSheet("shop", `<div class="sh-head cust-head"><button class="sbtn" id="toCust">‹ Customize</button><p class="sh-title" style="flex:1">Shop</p>${balancePill()}<button class="sh-close" aria-label="Close">✕</button></div>
     ${debtNote()}
     <p class="small" style="margin:0 0 10px">Invaders you mark as flashed give you their points. Unmark one and its points go too. Earned ${pointsEarned().toLocaleString()}, spent ${pointsSpent().toLocaleString()}.</p>
     <div class="cats" role="group" aria-label="Kind of item">${SLOTS.map(([k, , n]) => `<button data-cat="${k}" aria-pressed="${k === slot}">${n}</button>`).join("")}</div>
+    ${slot === "icon" || slot === "mark" ? "" : `<div class="prev" role="group" aria-label="Show items on">${TYPES.map(([k, n]) => `<button data-prev="${k}" aria-pressed="${k === on}" ${slotsFor(k).includes(slot) ? "" : "disabled"}><span class="pic"></span><small>${n}</small></button>`).join("")}</div>`}
     <div class="goods">${list.map(x => { const has = owns(x.id); return `<button class="good" data-buy="${x.id}"><span class="pic"></span><b>${esc(x.name)}</b><small class="${has ? "has" : left >= x.cost ? "can" : ""}">${has ? usable.has(x.id) ? "Yours" : "🔒 Locked" : `${x.cost.toLocaleString()} pts`}</small></button>`; }).join("")}</div>`, {});
   const cats = sheet.querySelector(".cats"), cur = cats.querySelector("[aria-pressed=true]");
   cats.scrollLeft = side || 0;
   if (cur.offsetLeft < cats.scrollLeft || cur.offsetLeft + cur.offsetWidth > cats.scrollLeft + cats.clientWidth) cats.scrollLeft = cur.offsetLeft - 20;
+  sheet.scrollTop = keep;
+  sheet.querySelectorAll("[data-prev]").forEach(b => {
+    b.querySelector(".pic").append(itemCanvas(null, b.dataset.prev));
+    b.onclick = () => { custType = b.dataset.prev; openShop(); };
+  });
   $("#toCust").onclick = () => openCustomize();
   sheet.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => openShop(b.dataset.cat));
   sheet.querySelectorAll("[data-buy]").forEach(b => {
     const it = ITEM.get(b.dataset.buy);
-    b.querySelector(".pic").append(itemCanvas(it, custType === "icon" ? "0" : custType));
+    b.querySelector(".pic").append(itemCanvas(it, on));
     b.onclick = () => owns(it.id) ? openCustomize(targetType(it)) : askToBuy(it);
   });
 }
@@ -1744,7 +1764,7 @@ function askToBuy(it) {
     <p>${ok ? `This costs <b>${fmtPts(it.cost)}</b>, and you’ll have ${fmtPts(left - it.cost)} left. Purchases can’t be refunded.` : left < 0 ? `You’re ${fmtPts(left)} in debt. Flash more invaders to pay it off before you buy anything else.` : `This costs <b>${fmtPts(it.cost)}</b>. You have ${fmtPts(left)}, so you need ${fmtPts(it.cost - left)} more. Go and flash some invaders!`}</p>
     ${ok ? `<p class="intro-fine" style="margin:0 0 14px">If you later unmark invaders and go into debt, it’s locked until you’ve flashed enough again.</p>` : ""}
     <div class="actions"><button class="btn ghost" id="buyNo">${ok ? "Cancel" : "Close"}</button>${ok ? `<button class="btn primary" id="buyYes">Buy</button>` : ""}</div>`);
-  card.querySelector(".buy-pic").append(itemCanvas(it, custType === "icon" ? "0" : custType, 8));
+  card.querySelector(".buy-pic").append(itemCanvas(it, previewType(it.slot), 8));
   $("#buyNo").onclick = closeModal;
   if (ok) $("#buyYes").onclick = () => {
     if (owns(it.id) || pointsEarned() - pointsSpent() < it.cost) { closeModal(); return; }

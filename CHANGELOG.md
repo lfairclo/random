@@ -2,6 +2,11 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.20.1 (1 January 2027)
+
+### Added
+- The shop can show its items on OK, damaged, destroyed, hidden or flashed invaders.
+
 ## 2.20.0 (1 January 2027)
 
 ### Added
