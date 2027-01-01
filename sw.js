@@ -21,10 +21,10 @@ self.addEventListener("activate", e => e.waitUntil((async () => {
 })()));
 
 /* the saved copy, marked so the page can tell that it isn't fresh */
-async function saved(key) {
+async function saved(key, why) {
   const r = await (await caches.open(CACHE)).match(key);
   if (!r) return null;
-  const h = new Headers(r.headers); h.set("x-radar-saved", "1");
+  const h = new Headers(r.headers); h.set("x-radar-saved", why);
   return new Response(r.body, {status: r.status, statusText: r.statusText, headers: h});
 }
 async function networkFirst(e, key, request) {
@@ -33,9 +33,10 @@ async function networkFirst(e, key, request) {
     return r;
   });
   e.waitUntil(live.catch(() => {}));   // a late answer is still kept for next time
-  const first = await Promise.race([live.catch(() => null), new Promise(res => setTimeout(res, WAIT, null))]);
+  let why = "slow";   // or "1": no connection at all
+  const first = await Promise.race([live.catch(() => { why = "1"; return null; }), new Promise(res => setTimeout(res, WAIT, null))]);
   if (first && first.status < 500) return first;
-  return await saved(key) || live;
+  return await saved(key, why) || live;
 }
 async function savedFirst(request) {
   const c = await caches.open(CACHE), hit = await c.match(request.url);

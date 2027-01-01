@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.15.0";
+window.APP_VERSION = "2.16.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -451,6 +451,12 @@ body.areas-on .cl{opacity:.25!important;pointer-events:none}   /* let the route 
 #passby p{margin:2px 0 0;font-size:13px;color:var(--ink-2)}
 #passby .pb-x{margin-left:auto;width:28px;height:28px;border-radius:50%;background:var(--fill-2);flex:none;align-self:flex-start}
 #passby .actions{margin-top:12px}
+/* opened without a connection */
+#offAnim{display:block;width:100%;height:auto;border-radius:var(--r-md);image-rendering:pixelated}
+#modal #offWin h3{margin-top:16px}
+#offWin b{color:var(--ink)}
+.off-list{max-height:30vh;overflow:auto}
+.off-list .row{width:100%}
 /* photos of an invader */
 .ph-main{border-radius:var(--r-md);overflow:hidden;background:var(--fill);aspect-ratio:4/3;display:grid;place-items:center}
 .ph-main a{display:block;width:100%;height:100%}
@@ -578,6 +584,7 @@ html.rnd body.drawer-open #drawer{transform:none}
   <div class="dr-sect">Your collection</div>
   <button class="dr-item" data-go="import"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Import from Flash Invaders</button>
   <button class="dr-item" data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>Map, filters &amp; settings</button>
+  <button class="dr-item" data-go="offline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 4-6 2.5v13L9 17l6 3 6-2.5V11"/><path d="M9 4v13M15 14v6M18 2v6M15.2 5.5 18 8.3l2.8-2.8"/></svg>Offline maps</button>
   <button class="dr-item" data-go="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>Share Invader Radar</button>
   <div class="dr-sect">Help</div>
   <button class="dr-item" data-go="install" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Add to Home Screen</button>
@@ -826,6 +833,9 @@ let pendingUpdate = false;
    sw.js keeps the app itself and invaders.json. This part keeps an eye on the connection, picks up new
    statuses while the app stays open, and looks after the map tiles. */
 let offline = navigator.onLine === false || !!fromSaved, dataLive = false, lastDataCheck = Date.now();
+if (DATA && !fromSaved && location.protocol !== "file:") store.set("dataSync", Date.now());
+/* the last time this device got invaders.json from the website */
+const syncText = () => { const t = store.get("dataSync", null); return t ? new Date(t).toLocaleString(undefined, {day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit"}) : dataDate(); };
 const dataDate = () => dataAsOf.toLocaleDateString(undefined, {day: "numeric", month: "long", year: "numeric"});
 function setOffline(on) {
   if (on === offline) return;
@@ -833,7 +843,7 @@ function setOffline(on) {
   offline = on;
   if (styleOf(prefs.style) !== before) switchStyle(prefs.style);
   if (on) toast("You’re offline. Using the invaders and maps saved on this device.", 4000);
-  else { toast("Back online"); lastUpdateCheck = 0; checkForUpdate(); }
+  else { if ($("#offWin")) closeModal(); toast("Back online"); lastUpdateCheck = 0; checkForUpdate(); }
 }
 /* new statuses without reopening the app: iPhones keep a Home Screen app paused for days instead of reloading it */
 async function refreshInvaders(force) {
@@ -846,6 +856,7 @@ async function refreshInvaders(force) {
     if (r.headers.get("x-radar-saved")) { setOffline(true); return; }
     j = await r.json();
   } catch { setOffline(true); return; }
+  store.set("dataSync", Date.now());
   setOffline(false);
   if (!Array.isArray(j.rows) || j.rows.length < 1000 || !(new Date(j.asOf) > dataAsOf)) return;
   for (const [id, lat, lng, s, d, pts, hint] of j.rows) {
@@ -1104,7 +1115,6 @@ const doneLoading = () => document.documentElement.classList.remove("loading", "
 const map = new maplibregl.Map({container: "map", style: styleOf(prefs.style), transformRequest: tileRequest, center: startCenter, zoom: startZoom,
   attributionControl: {compact: true}, maxPitch: 60});
 map.addControl(new maplibregl.NavigationControl({showZoom: false, visualizePitch: true}), "top-right");
-if (offline) setTimeout(() => toast("You’re offline. Using the invaders and maps saved on this device.", 4000), 800);
 map.once("load", doneLoading); map.once("error", doneLoading); setTimeout(doneLoading, 20000);
 
 const EMPTY = {type: "FeatureCollection", features: []};
@@ -1697,9 +1707,6 @@ function openSettings() {
       <div class="big">${done.toLocaleString()} <span style="font-size:16px;color:var(--ink-2)">flashed</span></div>
       <div class="bar"><i style="width:${Math.min(100, done / total * 100).toFixed(1)}%"></i></div>
     </div>
-    <p class="label">Offline</p>
-    <p class="small" style="margin:0 0 8px">The app and every invader’s place and status are saved on this device. Save a city to have its streets too.</p>
-    <div class="actions" style="margin-bottom:16px"><button class="btn ghost" id="offMaps">Offline maps</button></div>
     <p class="label">Your flashed list</p>
     <div class="actions" style="margin-bottom:16px">
       <button class="btn ghost" id="exp">Back up</button>
@@ -1718,7 +1725,6 @@ function openSettings() {
       Made by <a href="https://github.com/lfairclo" target="_blank" rel="noopener">lfairclo</a>.
       Not affiliated with Invader or Flash Invaders. Your flashed list is saved on this device. Version ${window.APP_VERSION}.</p>
     <p class="small">Invader statuses as of ${dataDate()}${DATA || dataLive ? offline ? " (saved on this device)" : "" : " (couldn’t fetch the latest, showing the built-in copy)"}. They’re checked for updates every day.</p>`);
-  $("#offMaps").onclick = openOffline;
   sheet.querySelectorAll(".legend span").forEach(sp => {
     const l = sp.dataset.l;
     sp.prepend(drawInvader(document.createElement("canvas"), S_COLOR[l === "f" ? 0 : +l], {scale: 3, alpha: l === "f" ? .5 : 1, outline: null, glyph: GLYPHS[l === "f" ? 0 : +l], tick: l === "f"}));
@@ -1808,6 +1814,7 @@ drawer.addEventListener("click", e => {
   else if (go === "routes" || go === "saved") { if (nav) toast("Finish or end your current route first."); else { routesFitFor = null; openRoutes(go === "saved" ? "saved" : undefined); } }
   else if (go === "import") openImport();
   else if (go === "settings") openSettings();
+  else if (go === "offline") openOffline();
   else if (go === "share") shareApp();
   else if (go === "install") { closeSheet(); showInstall(); }
   else if (go === "new") { closeSheet(); showWhatsNew(); }
@@ -3490,7 +3497,8 @@ function showInstall() {
 }
 /* "What's new" — only opens from the menu, never by itself. For a future update: add to the top of this list. */
 const WHATS_NEW = [
-  ["📴", "Works offline", "The app and all invaders are saved on your device. Save a city’s streets in Map & settings → Offline maps."],
+  ["🛰️", "Offline maps in the menu", "Open the menu to save a city. If you open the app with no connection, it tells you what you can still use."],
+  ["📴", "Works offline", "The app and all invaders are saved on your device. Save a city’s streets in Menu → Offline maps."],
   ["🚦", "Traffic and leaving times", "Driving times now include traffic. Leave now, or pick a day and time on the route."],
   ["📷", "Real photos", "Tap an invader, then Photos, to see it in the street and close up. Pictures come from Invader Spotter."],
   ["🚩", "Start at an invader", "When you pick your own invaders, start where you are, at the best invader for a short route, or at one you choose."],
@@ -3542,6 +3550,78 @@ function showWhatsNew() {
 }
 if (!store.get("introSeen", false)) setTimeout(showIntro, 700);   // first run only
 
+/* ================= opened without a connection ================= */
+/* an invader calls its ship from a little computer, gets no answer, and tries again. Drawn on a 160 x 92 pixel grid. */
+function drawNoSignal(g, t) {
+  const px = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  const LOOP = 6.4, CALL = 3.6; t %= LOOP;
+  const calling = t < CALL, beat = Math.floor(t * 5);
+  px("#15121f", 0, 0, 160, 92);
+  for (let i = 0; i < 34; i++) px((i * 7 + Math.floor(t * 2)) % 11 ? "#5d5778" : "#d9d4ee", (i * 47 + 13) % 160, (i * 29 + 5) % 62);
+  px("#2a2440", 0, 82, 160, 10); px("#3a3258", 0, 82, 160, 1);
+  // the ship, a long way off
+  const sx = 141, sy = 9 + Math.round(Math.sin(t / LOOP * Math.PI * 4));
+  px("#8ad7ff", sx - 2, sy - 2, 5, 2); px("#b9b4cf", sx - 5, sy, 11, 2); px("#7d7798", sx - 3, sy + 2, 7, 1);
+  px(beat % 2 ? "#ff44e9" : "#ffd24a", sx - 4, sy + 1); px(beat % 2 ? "#ffd24a" : "#ff44e9", sx + 4, sy + 1);
+  // satellite dish, pointing at it
+  px("#7d7798", 111, 64, 3, 18); px("#5d5778", 106, 80, 13, 2);
+  const bowl = ["#...........", "##..........", "###.........", "####........", "#####.......", "######......", "#######.....", ".#######....", ".#########..", "..##########", "....#######.", "......###..."];
+  bowl.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") px(x + y > 13 || row[x + 1] !== "#" ? "#f4f1ff" : "#b9b4cf", 105 + x, 53 + y); }));
+  for (let i = 0; i < 5; i++) px("#7d7798", 112 + i, 58 - i);
+  px(calling && beat % 2 ? "#ff44e9" : "#8b8a97", 116, 52, 2, 2);
+  // radio waves, fading out before they get there
+  if (calling) for (let k = 0; k < 4; k++) {
+    const age = (t * 1.25 + k / 4) % 1, rad = 5 + age * 27, started = t * 1.25 + k / 4 >= 1 || k === 0;
+    if (!started) continue;
+    g.globalAlpha = Math.max(0, 1 - age * 1.05);
+    for (let a = -78; a <= -12; a += 60 / rad) px("#ff8ff2", 116 + Math.cos(a * Math.PI / 180) * rad, 53 + Math.sin(a * Math.PI / 180) * rad);
+    g.globalAlpha = 1;
+  }
+  // cable
+  px("#5d5778", 88, 79, 20, 1); px("#5d5778", 88, 63, 1, 17);
+  // the invader: types while calling, slumps when it fails
+  const pose = calling && beat % 2 ? GLYPHS_B[0] : GLYPHS[0], iy = calling ? 45 - (beat % 2) : 47;
+  pose.forEach((row, y) => [...row].forEach((c, x) => { if (c === "X") px("#ff44e9", 24 + x * 2, iy + y * 2, 2, 2); }));
+  if (!calling) { px("#8ad7ff", 47, 46 + Math.min(6, (t - CALL) * 5), 1, 2); }
+  // desk and computer
+  px("#8a5a3c", 16, 63, 76, 3); px("#6b442d", 16, 66, 76, 1); px("#6b442d", 20, 67, 3, 15); px("#6b442d", 85, 67, 3, 15);
+  px("#4b4563", 40, 61, 12, 2); if (calling) px("#ff8ff2", 41 + beat * 5 % 10, 61);
+  px("#d8d3c4", 55, 33, 32, 25); px("#a9a493", 55, 57, 32, 1); px("#a9a493", 66, 58, 10, 3); px("#d8d3c4", 61, 61, 20, 2);
+  px(calling ? "#0d2b22" : "#2b0d12", 58, 36, 26, 18);
+  if (calling) {
+    for (let x = 0; x < 24; x++) px("#3ce08a", 59 + x, 44 + Math.round(Math.sin(x * .8 + t * 12) * 3 * Math.sin(x / 23 * Math.PI)));
+    for (let i = 0; i <= beat % 4; i++) if (i) px("#3ce08a", 64 + i * 4, 51, 2, 1);
+  } else if ((t - CALL) > .9 || Math.floor((t - CALL) * 7) % 2 === 0) for (let i = 0; i < 13; i++) { px("#ff3b46", 64 + i, 39 + i, 3, 1); px("#ff3b46", 76 - i, 39 + i, 3, 1); }
+}
+function showOfflineWindow() {
+  const list = Object.entries(savedCities()).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  openModal(`<div id="offWin">
+    <canvas id="offAnim" width="160" height="92" role="img" aria-label="An invader calling its ship from a computer, and getting no signal"></canvas>
+    <h3>No connection</h3>
+    <p>You are currently trying to use Invader Radar without Wi-Fi/data. Without downloaded maps you will be unable to view streets. However, you will still be able to see the locations and statuses of the invaders as they were when last updated (<b>${esc(syncText())}</b>).</p>
+    <p class="label" style="margin:0 0 4px">Your downloaded cities</p>
+    ${list.length ? `<div class="off-list">${list.map(([code, x]) => `<button class="row" data-city="${esc(code)}"><span class="t"><b>${esc(x.name)}</b><small>${fmtMB(x.bytes)}${x.part ? " · not all of it" : ""}</small></span><span aria-hidden="true">›</span></button>`).join("")}</div>`
+      : `<p style="font-size:14px">None yet. When you’re back online, save some in Menu → Offline maps.</p>`}
+    <div class="actions" style="margin-top:14px"><button class="btn primary" id="offOk">Open the map</button></div></div>`);
+  $("#offOk").onclick = closeModal;
+  modal.querySelectorAll("[data-city]").forEach(b => b.onclick = () => {
+    const c = cities.find(x => x.code === b.dataset.city); closeModal();
+    if (c) map.fitBounds(c.bounds, {padding: 60, maxZoom: 15, duration: 1200});
+  });
+  const g = $("#offAnim").getContext("2d");
+  if (REDUCE_MOTION.matches) { drawNoSignal(g, 5); return; }
+  const t0 = performance.now(); let last = -1;
+  const step = now => {
+    if (!g.canvas.isConnected || !modal.classList.contains("open")) return;
+    const f = Math.floor((now - t0) / 66);   // about 15 frames a second suits pixel art, and the battery
+    if (f !== last) { last = f; drawNoSignal(g, f * .066); }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// only when there's really no connection, not when it's just slow
+if ((navigator.onLine === false || fromSaved === "1") && store.get("introSeen", false)) showOfflineWindow();
+
 /* ================= resume a route after an update or reopening ================= */
 const savedNav = store.get("nav", null);
 if (savedNav?.route?.stops?.length) {
@@ -3563,7 +3643,7 @@ if (hash.id && BY_ID.has(decodeURIComponent(hash.id))) map.once("load", () => op
   // fetch the latest statuses while the map library loads; give up after 6 s and use the built-in copy
   let fromSaved = false;
   const dataP = location.protocol === "file:" ? Promise.resolve(null) : Promise.race([
-    fetch("invaders.json?t=" + Date.now(), {cache: "no-store"}).then(r => { fromSaved = !!r.headers.get("x-radar-saved"); return r.ok ? r.json() : null; }).catch(() => null),
+    fetch("invaders.json?t=" + Date.now(), {cache: "no-store"}).then(r => { fromSaved = r.headers.get("x-radar-saved") || false; return r.ok ? r.json() : null; }).catch(() => { fromSaved = "1"; return null; }),
     new Promise(res => setTimeout(() => res(null), 6000))]);
   const probe = document.createElement("canvas");
   let gl2 = false, gl1 = false;

@@ -2,6 +2,14 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.16.0 (1 January 2027)
+
+### Added
+- Opening the app without a connection shows a window with what still works, when the invaders were last updated, and the cities you've downloaded.
+
+### Changed
+- Offline maps has its own place in the menu, under Map, filters & settings.
+
 ## 2.15.0 (31 December 2026)
 
 ### Added
