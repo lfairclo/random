@@ -2,6 +2,11 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.17.1 (1 January 2027)
+
+### Fixed
+- The empty strip at the bottom of the iPhone Home Screen app, which had come back. The fix for it could switch itself off while the app was open.
+
 ## 2.17.0 (1 January 2027)
 
 ### Added

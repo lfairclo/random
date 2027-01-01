@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.17.0";
+window.APP_VERSION = "2.17.1";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -53,14 +53,23 @@ setTimeout(function () { var r = document.documentElement; if (r.classList.conta
   var root = document.documentElement;
   if (!(navigator.standalone === true || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches)) return;
   if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.userAgent.indexOf("Macintosh") > -1 && navigator.maxTouchPoints > 1)) return;
+  /* iOS can switch between the two heights at any time, and doesn't always send a resize event when it does.
+     So on iPhones, whose apps always have the whole screen, this is on from the start and stays on: it looks the
+     same when the height is right. Elsewhere (iPad windows) it starts once a gap shows, until the window turns. */
+  var iPhone = /iPhone|iPod/.test(navigator.userAgent), seen = "";
+  function gapNow() { var g = fullNow() - innerHeight; return g >= 20 && g <= 120 ? g : 0; }
+  function fullNow() {
+    var wide = iPhone ? matchMedia("(orientation: landscape)").matches && innerWidth > Math.min(screen.width, screen.height) : innerWidth > innerHeight;
+    return wide ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+  }
   function fit() {
-    var full = innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-    var gap = full - innerHeight;
-    var on = gap >= 20 && gap <= 120;
+    var full = fullNow(), way = full + "x" + innerWidth;
+    if (gapNow()) seen = way;
+    var on = iPhone || seen === way;
     root.classList.toggle("short", on);
     root.style.setProperty("--fullh", (on ? full : innerHeight) + "px");
-    window.VIEWPORT_GAP = on ? gap : 0;
   }
+  window.viewportGap = gapNow;
   fit(); addEventListener("resize", fit); addEventListener("orientationchange", function () { setTimeout(fit, 300); });
   addEventListener("pageshow", fit); document.addEventListener("visibilitychange", fit);
   /* on a cold start iOS can report the short height only after launch, without a resize event: until the
@@ -1970,7 +1979,7 @@ function openSettings() {
       Bus and train times from <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous and its data sources</a>.
       Made by <a href="https://github.com/lfairclo" target="_blank" rel="noopener">lfairclo</a>.
       Not affiliated with Invader or Flash Invaders. Your flashed list is saved on this device. Version ${window.APP_VERSION}.</p>
-    <p class="small">Invader statuses as of ${dataDate()}${DATA || dataLive ? offline ? " (saved on this device)" : "" : " (couldn’t fetch the latest, showing the built-in copy)"}. They’re checked for updates every day.</p>`);
+    <p class="small">Invader statuses as of ${dataDate()}${DATA || dataLive ? offline ? " (saved on this device)" : "" : " (couldn’t fetch the latest, showing the built-in copy)"}. They’re checked for updates every day.${IS_IOS && STANDALONE ? ` Screen ${screen.width}×${screen.height}, page ${innerWidth}×${innerHeight}, shown ${Math.round($("#map").getBoundingClientRect().bottom)}.` : ""}</p>`);
   sheet.querySelectorAll(".legend span").forEach(sp => {
     const l = sp.dataset.l;
     sp.prepend(drawInvader(document.createElement("canvas"), S_COLOR[l === "f" ? 0 : +l], {scale: 3, alpha: l === "f" ? .5 : 1, outline: null, glyph: GLYPHS[l === "f" ? 0 : +l], tick: l === "f"}));
@@ -2226,7 +2235,7 @@ if (window.visualViewport) {
   const fit = () => {
     /* anything under 100px is not a keyboard: iOS Home Screen apps can be off by the status bar's height */
     const kb = Math.round(innerHeight - vv.height - vv.offsetTop);
-    rootStyle.setProperty("--kb", (kb > 100 ? kb + (window.VIEWPORT_GAP || 0) : 0) + "px");
+    rootStyle.setProperty("--kb", (kb > 100 ? kb + (window.viewportGap ? viewportGap() : 0) : 0) + "px");
     rootStyle.setProperty("--vvh", Math.round(vv.height) + "px");
     /* bottom of the visible area, measured from the top of the box the fixed elements sit in */
     const box = document.documentElement.classList.contains("short") ? document.body.getBoundingClientRect() : {top: 0, bottom: innerHeight};
