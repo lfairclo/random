@@ -2,6 +2,11 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.17.0 (1 January 2027)
+
+### Added
+- An opening animation: the mothership flies to Earth and beams invaders down into a city, then waits for a tap. An invader jumps at the screen to open the app. Tap early to skip it, or turn it off in Map & settings.
+
 ## 2.16.0 (1 January 2027)
 
 ### Added
