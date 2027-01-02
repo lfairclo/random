@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.20.1";
+window.APP_VERSION = "2.21.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -497,6 +497,25 @@ body.areas-on .cl{opacity:.25!important;pointer-events:none}   /* let the route 
 @keyframes bootblink{0%{opacity:1}60%{opacity:0}}
 #boot.wait button,#boot.leaving button,#boot.leaving b,#boot.leaving i{visibility:hidden}
 #boot button{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:16px;padding:8px 4px;border:0;background:none;color:rgba(255,255,255,.6);font:500 13px system-ui,sans-serif;cursor:pointer}
+/* quick filters, under the compass */
+.eye{display:none;right:calc(var(--sar) + 12px)}
+#eyeF{top:calc(var(--sat) + 64px)}
+#eyeD{top:calc(var(--sat) + 116px)}
+.eye>svg{grid-area:1/1}
+.eye[aria-pressed=false]>svg:first-child{opacity:.5}
+.slash path:first-child{stroke:var(--bg);stroke-width:5}
+.slash path:last-child{stroke:var(--danger);stroke-width:2.2}
+@media (max-width:699px){.eye{display:grid}body.navving .eye{display:none}}
+/* city collectibles */
+.dr-n{margin-left:auto;font-size:13px;font-weight:600;color:var(--ink-2)}
+.good.locked .pic canvas{opacity:.4;filter:grayscale(.7)}
+.chest{text-align:center}
+.chest .scene{margin-bottom:14px}
+.chest .rv{opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;min-height:150px}
+.chest.show .rv{opacity:1;transform:none}
+#modal .bonus{font:700 20px var(--pixel);color:var(--pink-text);margin:0 0 14px}
+.linkbtn{display:block;width:100%;min-height:40px;margin-top:6px;font-size:14px;font-weight:500;color:var(--ink-2);text-decoration:underline}
+.haul{max-height:46vh;overflow:auto}
 /* customize and shop */
 @media (min-width:700px){#chips{display:flex}.chip-btn{padding:0 15px 0 12px}}   /* phones: three equal buttons; wider: on the left */
 canvas.hat{object-fit:contain}
@@ -630,6 +649,9 @@ html.rnd body.drawer-open #drawer{transform:none}
      An older copy of the app reads this from the new page to say what an update brings, so keep it valid JSON. -->
 <script type="application/json" id="news">
 [
+["2.21.0", "🎁", "City collectibles", "Flash your first invader in a city to open a chest: a collectible from there, and 100 points. There are 83, and you can see them all in the menu."],
+["2.21.0", "📷", "Quick map buttons", "On phones, hide or show flashed and destroyed invaders from the top right of the map."],
+["2.21.0", "☂️", "New umbrella", "It’s teal now, so it doesn’t look like a hidden invader."],
 ["2.20.1", "👀", "Try before you buy", "Switch the shop’s preview between OK, damaged, destroyed, hidden and flashed invaders."],
 ["2.20.0", "🎈", "Accessories", "New in the shop: balloons, an umbrella, a paintbrush and more to hold, and tile trails to leave behind."],
 ["2.20.0", "📱", "Three more app icons", "Black and white, dark gray, and a radar with an invader in the middle."],
@@ -887,6 +909,9 @@ window.playBoot = function (opts) {
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 16h11"/></svg>
 </button>
 
+<button id="eyeF" class="fab eye" aria-label="Show flashed invaders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h3.2L9 5h6l1.8 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
+<button id="eyeD" class="fab eye" aria-label="Show destroyed invaders"></button>
+
 <div id="dock">
   <div id="chips">
     <button id="nearBtn" class="chip-btn" aria-label="Invaders near me"><svg class="pxi" viewBox="0 0 11 8" fill="currentColor" shape-rendering="crispEdges"><path d="M2 0h1v1H2zM8 0h1v1H8zM3 1h1v1H3zM7 1h1v1H7zM2 2h7v1H2zM1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8zM0 4h11v1H0zM0 5h1v2H0zM2 5h7v1H2zM10 5h1v2h-1zM2 6h1v1H2zM8 6h1v1H8zM3 7h2v1H3zM6 7h2v1H6z"/></svg>Nearby</button>
@@ -916,6 +941,7 @@ window.playBoot = function (opts) {
   <button class="dr-item" data-go="customize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.9 0-1.3-1-1.6-1-2.7 0-.9.7-1.4 1.7-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/><path d="M7.5 12h.01M9.5 7.8h.01M14.5 7.8h.01"/></svg>Customize</button>
   <button class="dr-item" data-go="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Saved routes</button>
   <div class="dr-sect">Your collection</div>
+  <button class="dr-item" data-go="cities"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M3 11h18v8H3zM10 11v3h4v-3"/></svg>City collectibles<span class="dr-n" id="drCities"></span></button>
   <button class="dr-item" data-go="import"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Import from Flash Invaders</button>
   <button class="dr-item" data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>Map, filters &amp; settings</button>
   <button class="dr-item" data-go="offline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 4-6 2.5v13L9 17l6 3 6-2.5V11"/><path d="M9 4v13M15 14v6M18 2v6M15.2 5.5 18 8.3l2.8-2.8"/></svg>Offline maps</button>
@@ -1452,7 +1478,8 @@ function drawInvader(canvas, color, {scale = 4, alpha = 1, outline = "#fff", gly
    Every invader marked as flashed gives its points, and items in the shop cost points. Nothing but the list of
    purchases is stored: the balance is always (points of what's flashed now) - (prices paid), so unmarking takes
    points away again. If that leaves a debt, the newest purchases are locked until the rest fits. */
-const INKS = {k: "#15121f", g: "#8f8bb0", r: "#ff3b6b", y: "#ffd24a", o: "#e39a1c", b: "#8ad7ff", w: "#ffffff", p: "#7a5af5", n: "#a9703f", d: "#5e3b26", e: "#2fa866", s: "#cfc8e6", q: "#d3122f"};
+const INKS = {k: "#15121f", g: "#8f8bb0", r: "#ff3b6b", y: "#ffd24a", o: "#e39a1c", b: "#8ad7ff", w: "#ffffff", p: "#7a5af5", n: "#a9703f", d: "#5e3b26", e: "#2fa866", s: "#cfc8e6", q: "#d3122f",
+  u: "#2b6fe0", l: "#8fd14f", i: "#ff9ccf", t: "#1fa7a0", c: "#f3e3bd", a: "#e0623a", v: "#a06bff"};
 const SLOTS = [["color", "Color", "Colors"], ["hat", "Hat", "Hats"], ["face", "Face", "Faces"], ["body", "Body", "Bodies"], ["extra", "Accessory", "Accessories"], ["edge", "Outline", "Outlines"], ["mark", "Flashed mark", "Flashed marks"], ["icon", "App icon", "App icons"]];
 /* hats sit on the head (their last row is the one above it); faces start at row y; both are 11 pixels wide, like an invader */
 const ITEMS = [
@@ -1499,7 +1526,7 @@ const ITEMS = [
      "*" is the invader's own color. Damaged invaders have lost that arm, so theirs is mirrored */
   {id: "extra-balloon", name: "Balloon", cost: 200, x: 10, y: -5, rows: [".rrr.", "rrwrr", "rrrrr", ".rrr.", "..r..", "..g..", "..g..", ".g...", ".g...", ".g..."]},
   {id: "extra-balloons", name: "Balloons", cost: 400, x: 9, y: -6, rows: ["...rr...", "..rwrr..", "bb.rr.yy", "bwbr.ywy", "bbb..yyy", ".b.g..y.", "..ggg...", "...g....", "..g.....", "..g.....", "..g....."]},
-  {id: "extra-umbrella", name: "Umbrella", cost: 300, x: 8, y: -5, rows: ["....k....", "..ppypp..", ".pppyppp.", "ppppypppp", "p..pkp..p", "....k....", "....k....", "....k....", "....k....", "..kkk...."]},
+  {id: "extra-umbrella", name: "Umbrella", cost: 300, x: 8, y: -5, rows: ["....k....", "..ttctt..", ".tttcttt.", "ttttctttt", "t..tkt..t", "....k....", "....k....", "....k....", "....k....", "..kkk...."]},
   {id: "extra-brush", name: "Paintbrush", cost: 200, x: 10, y: -2, rows: ["....b.", "...bbb", "...bbb", "..ggb.", "..gg..", ".nn...", "nn...."]},
   {id: "extra-flag", name: "Flag", cost: 200, x: 11, y: -3, rows: ["d....", "drrr.", "drrrr", "drrr.", "d....", "d....", "d....", "d...."]},
   {id: "extra-camera", name: "Camera", cost: 250, x: 10, y: 2, rows: ["..kk..", "kkkkry", "kkbbkk", "kkbbkk", "kkkkkk"]},
@@ -1527,27 +1554,125 @@ const ITEMS = [
   {id: "icon-party", name: "Party", cost: 400, bg: "#ffd24a", ink: ["#e0218a"], hat: "hat-party"},
   {id: "icon-royal", name: "Royal", cost: 800, bg: "#3b1466", ink: ["#ff44e9"], hat: "hat-crown"}
 ];
+/* one collectible for every city that still has invaders on its walls: [codes, slot, name, pixels]. Held ones stand on
+   the ground at the invader's right; hats and faces work like the ones above */
+const CITY_ITEMS = [
+  ["AIX", "extra", "Fountain", "..b.b..|.b.b.b.|b..b..b|..ggg..|...g...|b.ggg.b|ggggggg"],
+  ["AMI", "extra", "Macaron", ".iiiii.|iiwiiii|iiiiiii|ccccccc|iiiiiii|.iiiii."],
+  ["AMS", "extra", "Tulip", "r.r.r|rrrrr|rrqrr|.rrr.|..e..|e.e.e|.eee.|..e.."],
+  ["ANVR", "extra", "Diamond", ".bbwbb.|bwbbbbu|bbbbbuu|.bbbuu.|..buu..|...u..."],
+  ["ANZR", "face", "Ski goggles", "ggggggggggg|.gooyyyoog.|..ggg.ggg..", 2],
+  ["AVI", "extra", "Broken bridge", "ccccccc..|cc.ccc.c.|c...c....|c...c....|bbbbbbbbb|ubbubbubb"],
+  ["BAB", "extra", "Surfboard", "..t..|.ttt.|.tyt.|ttytt|ttytt|ttytt|ttytt|.tyt.|.ttt.|..k.."],
+  ["BBO", "extra", "Pintxo", "...n.|.eee.|...n.|.ooo.|rrrrr|ccccc|nnnnn"],
+  ["BGK", "extra", "Tuk-tuk", "uuuuuuu.|u.bb.bb.|uybbybby|yyyyyyyy|yruyyuyr|.k....k."],
+  ["BRC", "extra", "Mosaic lizard", ".bby.....|bkbby....|.boybe...|..ybeorb.|..b.reyob|....b..ob"],
+  ["BRL", "hat", "Bear ears", "..nn...nn..|..ndn.ndn..|..nnnnnnn.."],
+  ["BRN", "extra", "Clock tower", "..r..|.rrr.|rrrrr|cyyyc|yywky|yyyky|cyyyc|ccccc|cckcc|cckcc"],
+  ["BSL", "extra", "Carnival lantern", "..k..|.ryr.|ryoyr|yobyo|ryoyr|.ryr.|..n..|..n..|..n.."],
+  ["BTA", "extra", "Lighthouse", "..k..|.yyy.|.kkk.|.ccc.|.rrr.|.ccc.|.rrr.|.ccc.|rrrrr"],
+  ["BXL", "extra", "Waffle", "..crc..|.ccccc.|ooooooo|oyoyoyo|ooooooo|oyoyoyo|ooooooo"],
+  ["CAPF", "extra", "Oyster", "..gggg.|.gssssg|gsssssg|gsswwsg|.gswwg.|..ggg.."],
+  ["CAZ", "face", "Riviera shades", "..rrrrrrr..|..rkkrkkr..|..rrr.rrr..", 2],
+  ["CCU", "extra", "Coconut drink", "....rr.|...r...|..yr...|nnccccn|ncccccn|nnnnnnn|.nnnnn.|..nnn.."],
+  ["CHAR", "extra", "Speech bubble", ".kkkkkkk.|kwwwwwwwk|kwrwrwrwk|kwwwwwwwk|.kkwkkkk.|..kwk....|..kk....."],
+  ["CLR", "extra", "Volcano", "..r.o..|...ro..|..dyd..|..dod..|.ddodd.|.dddrd.|ddddddd"],
+  ["CON", "extra", "Sandcastle", "...rr..|...r...|...n...|c.ccc.c|ccccccc|.ccccc.|.cndcc.|ccndccc"],
+  ["DHK", "extra", "Water lily", "...i...|.i.i.i.|.iiiii.|iiiyiii|.iyyyi.|eeeeeee|.eeeee."],
+  ["DIJ", "extra", "Mustard pot", "....n..|.nnnn..|..ccc..|.yyyyy.|ycccccy|yckkkcy|ycccccy|.yyyyy."],
+  ["DJBA", "extra", "Flamingo", ".ii....|iiki...|k..i...|..ii...|.ii....|.iiiii.|.iiiiii|..iiii.|...i...|...i...|..ii..."],
+  ["DJN", "extra", "Rocket", "..r..|.rrr.|.sss.|.sbs.|.sss.|.sss.|rsssr|r.o.r|..y.."],
+  ["ELT", "extra", "Coral", "a..a..a|aa.a.aa|.a.aa..|.aaa.a.|..aaaa.|...a...|.ccccc."],
+  ["FAO", "extra", "Orange", "...dee|..de..|.oooo.|oocooo|oooooo|oooooo|.oooo."],
+  ["FKF", "extra", "Skyscraper", "...r.|...g.|.gggg|.gyug|.guyg|ggyug|gyuyg|guyug|gyuyg|ggggg"],
+  ["FRQ", "extra", "Lavender", "p..p..p|p.pp.pp|pp.p.p.|.p.p.p.|.e.e.e.|..eee..|..yyy..|..eee.."],
+  ["FTBL", "extra", "Royal key", ".y.y.y.|.yyyyy.|.yy.yy.|..yyy..|...y...|...y...|...yyy.|...y...|...yy.."],
+  ["GNV", "extra", "Pocket watch", "...y...|..y.y..|...y...|..yyy..|.ycccy.|ycckccy|ycckkcy|.ycccy.|..yyy.."],
+  ["GRN", "extra", "Bubble cable car", "kkkkkkk|...k...|..bbb..|.bwbbb.|bwbbbbb|bbbbbbb|rrrrrrr|.rrrrr."],
+  ["GRU", "extra", "Grapes", "...dl..|..ll...|ppvppp.|pvppvpp|.ppppp.|.pvppv.|..ppp..|...p..."],
+  ["HALM", "extra", "Salmon", "...oo...a|.aaaaa.aa|akaaaiaa.|aaaiaaaa.|.aaaaa.aa|...oo...a"],
+  ["HK", "extra", "Junk boat", "...r....|..rr.r..|.rrr.rr.|rrrr.rrr|...d.d..|nnnnnnnn|.nnnnnn."],
+  ["IST", "extra", "Street cat", "o...o...|ooooo...|okoko..o|ooioo..o|.oooooo.|.owoooo.|.owoooo.|.oo.ooo."],
+  ["KAT", "extra", "Snowy peak", "....s....|...sss...|..sswss..|..sgssg..|.ggggggg.|.gggkggg.|ggkgggkgg"],
+  ["KLN", "extra", "Twin spires", "...g...g...|...g...g...|..ggg.ggg..|..gsg.gsg..|..gsg.gsg..|..ggggggg..|.gggsssggg.|ggsgsssgsgg|ggsgggggsgg|ggggdddgggg|ggggdddgggg"],
+  ["LA", "extra", "Palm tree", ".ee.ee.|eeeeeee|eeenee.|e..n..e|...n...|..nn...|..n....|..n....|.cccc.."],
+  ["LBR", "extra", "Cherries", "....ee.|...eee.|..e.e..|.e...e.|rrr.rrr|rwr.rwr|.r...r."],
+  ["LCT", "extra", "Film camera", ".kk..kk..|kggkkggk.|kggkkggk.|.kk..kk..|kkkkkkk.k|kkrkkkkkk|kkkkkkk.k"],
+  ["LDN,LND", "extra", "Teacup", "...g.g...|..g.g....|cnnnnnc..|ccccccccc|cucucuc.c|cucucuccc|.ccccc...|uuuuuuu.."],
+  ["LIL", "extra", "Cone of fries", "y.y.y.y|yyyyyyy|yoyyoyy|rrrrrrr|rcrcrcr|.rcrcr.|..rcr..|...r..."],
+  ["LJU", "extra", "Little dragon", ".e.e.....|eeee..e..|ekeee.ee.|eeeeeeee.|r..eeleee|...elle.e|...e..e.e"],
+  ["LSN", "extra", "Gold medal", "u...u|uu.uu|.uuu.|..g..|.yyy.|yyoyy|yooyy|yyoyy|.yyy."],
+  ["LY", "extra", "Festival candle", "...y...|..yoy..|..yry..|...k...|.qrrrq.|.qyryq.|.qryrq.|..qqq.."],
+  ["MAN", "extra", "Worker bee", "...ss.ss.|..sssss..|..yksyk..|kyykyykyy|ykykyykyk|.ykyykyy.|..k..k..."],
+  ["MARS", "extra", "Bar of soap", ".b...b..|...b....|.b...b..|llllllll|lelelele|leelleel|llllllll|eeeeeeee"],
+  ["MEN", "extra", "Sandals", "..nnnn..|.nn..nn.|.n....n.|nnnn..nn|nnnnnnnn|cccccccc"],
+  ["MIA", "extra", "Roller skate", "iii....|iwi....|iiii...|iiiiii.|iiiiiii|ttttttt|.y...y.|.y...y."],
+  ["MLB", "extra", "Flat white", "..g.g..|.kkkkk.|kkkkkkk|.ccccc.|.nnnnn.|.ncccn.|.nnnnn.|..ccc.."],
+  ["MLGA", "extra", "Paint palette", "...nnnn..|.nnrnnyn.|nnnnnnnnn|nbnn..nnn|nnnn..nn.|nennpnn..|.nnnn...."],
+  ["MPL", "extra", "Flower tram", "...kk...|uuuuuuuu|ubbubbbu|ubbubbbu|uyuuiuyu|uuyuuiuu|.kk..kk."],
+  ["MRAK", "extra", "Mint teapot", "...y.....|..sss....|.sssss..s|ssgssss.s|s.ssgssss|s.sssss..|.sssss...|..sss...."],
+  ["MTB", "extra", "Violin", "..k..|..d..|..d..|.nnn.|nndnn|.ndn.|.ndn.|nnknn|nnnnn|.nnn."],
+  ["MUN", "extra", "Pretzel", ".nnn.nnn.|nn.nnn.nn|n..n.n..n|nn.n.n.nn|.nnn.nnn.|..nnnnn.."],
+  ["NA", "extra", "Clockwork elephant", "...nnnnn.|.nnnyynnn|nnknyynnn|nnnnnnnnn|n.nnnnnn.|n.nn..nn.|nnnn..nn."],
+  ["NCL", "extra", "Arch bridge", "..eeeee..|.e.e.e.e.|e..e.e..e|eeeeeeeee|c.......c|c.......c|cbbbbbbbc"],
+  ["NIM", "hat", "Denim cap", "...uuouu...|..uuuouuu..|..uuuouuu..|..uuuuuuuuu"],
+  ["NOO", "extra", "Satellite", "....r....|uu.sss.uu|uu.sys.uu|uusysysuu|uu.sys.uu|uu.sss.uu|...y.y..."],
+  ["NY", "extra", "Yellow taxi", "...kkk...|..yyyyy..|.yybybby.|yyyyyyyyy|ykwkwkwyr|yyyyyyyyy|.kk...kk."],
+  ["ORLN", "extra", "Shield", "yyyyyyy|yuuyuuy|yuyyyuy|yuuyuuy|yuyuyuy|.yuuuy.|..yuy..|...y..."],
+  ["PA", "hat", "Beret", "......q....|...qqqqqq..|..qqqqqqqq.|...qqqqq..."],
+  ["PAU", "extra", "Biplane", ".rrrrrr..|..d..d..k|qrrrrrrrk|rrrwrrrrk|..d..d..k|.rrrrrr..|....k...."],
+  ["POTI", "extra", "Silver coin", "..ggg..|.gsssg.|gsswssg|gswsssg|gsssgsg|.gsssg.|..ggg.."],
+  ["PRP", "extra", "Garnet ring", "..qqq..|.qrwqq.|.qrqqq.|..qqq..|..yyy..|.y...y.|.y...y.|..yyy.."],
+  ["PRT", "extra", "Black swan", ".kk.....|rkkk....|...k....|..kk...k|.kk.kkkk|.kkkkggk|.kkkkkk.|bbbbbbbb"],
+  ["RA", "extra", "Gold mosaic", "uyuuyu.|yoyyoy.|uyrryu.|uyrryu.|yoyyoy.|uyuuyu."],
+  ["RBA", "extra", "Stork", ".sss...|rsks...|r.ss...|..ss...|..sssk.|..ssskk|...ss..|...r...|...r...|..rr..."],
+  ["RDU", "extra", "Open book", "rrrr.rrrr|rcccrcccr|rckcrckcr|rcccrcccr|rckcrckcr|rcccrcccr|rrrrrrrrr"],
+  ["REUN", "extra", "Pineapple", ".e.e.e.|..eee..|..eee..|.yoyoy.|.oyoyo.|.yoyoy.|.oyoyo.|..yoy.."],
+  ["RN", "extra", "Half-timbered house", "...a...|..aaa..|.aaaaa.|aaaaaaa|.dcdcd.|.cdbdc.|.ddddd.|.dcdnd.|.dcdnd."],
+  ["ROM", "hat", "Laurel wreath", "..e.....e..|.ee.....ee.|.eeeeyeeee."],
+  ["RTD", "extra", "Cube house", "...y...|..yyy..|.yyoyy.|yykyoko|.yyooo.|..yoo..|...g...|..ggg.."],
+  ["SL", "extra", "Kimchi pot", "..ddd..|.ddddd.|..aaa..|.aaaaa.|aaoaaaa|aaaaaaa|.aaaaa.|..aaa.."],
+  ["SP", "extra", "Toucan", ".kkk....|kkkkooo.|kbkkoooy|kwwk...y|.wwkk...|.kkkkk..|..kkkkk.|.nnnnnnn"],
+  ["TK", "extra", "Sushi", "..aaaaa..|.aacaacaa|aacaacaaa|kssssssak|ksssssssk|.sssssss."],
+  ["TLS", "extra", "Violet", ".vv.vv.|vvvvvvv|.vvyvv.|vvyyyvv|.vvvvv.|...e...|.e.e...|..ee...|...e..."],
+  ["VLMO", "extra", "Snowman", "..kkk..|..kkk..|.kkkkk.|..sss..|..kok..|.rrrrr.|.sssrs.|sssksss|sssksss|.sssss."],
+  ["VRN", "extra", "River lantern", "...o...|..oyo..|..oyo..|i..o..i|innnnni|.nnnnn.|bbbbbbb"],
+  ["VRS", "hat", "Powdered wig", "...sssss...|..sswswss..|.sswswswss.|ssssssssss."],
+  ["VSB", "extra", "Longship", "....d....|..rcrcr..|..rcrcr..|..rcrcr..|n...d...n|nnnnnnnnn|.nyryryn.|..nnnnn.."],
+  ["WN", "extra", "Chocolate cake", "....r....|..ddddd..|ddddddddd|ooooooooo|ddddddddd|ddddddddd|ccccccccc"]
+].map(([codes, slot, name, px, y]) => {
+  const rows = px.split("|"), code = codes.split(",")[0];
+  return {id: `${slot}-city-${code.toLowerCase()}`, name, city: CITY[code], slot, cost: 0, rows, ...(slot === "extra" ? {x: 11, y: 7 - rows.length} : slot === "face" ? {y} : {})};
+});
 ITEMS.forEach(x => { x.slot = x.id.split("-")[0]; });
+ITEMS.push(...CITY_ITEMS);
 const ITEM = new Map(ITEMS.map(x => [x.id, x]));
 const TYPES = [["0", "OK"], ["1", "Damaged"], ["2", "Destroyed"], ["3", "Hidden"], ["f", "Flashed"]];
 const typeName = t => TYPES.find(x => x[0] === t)?.[1].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()) || "";
 /* a crumpled heap has no head to put a body or face on; only flashed invaders have a mark */
 const slotsFor = t => SLOTS.map(s => s[0]).filter(k => k !== "icon" && (k !== "mark" || t === "f") && !(t === "2" && (k === "body" || k === "face")));
 
-const shop = Object.assign({owned: [], look: {}, icon: null}, store.get("shop", {}));   // owned: [[id, price paid], ...], oldest first
+const shop = Object.assign({owned: [], look: {}, icon: null, seen: []}, store.get("shop", {}));   // owned: [[id, price paid], ...], oldest first; seen: city items whose chest was opened
+if (!Array.isArray(shop.seen)) shop.seen = [];
 if (!Array.isArray(shop.owned)) shop.owned = [];
-shop.owned = shop.owned.filter(o => Array.isArray(o) && ITEM.has(o[0]) && o[1] >= 0);
+shop.owned = shop.owned.filter(o => Array.isArray(o) && ITEM.has(o[0]) && !ITEM.get(o[0]).city && o[1] >= 0);
 if (!shop.look || typeof shop.look !== "object") shop.look = {};
 const saveShop = () => store.set("shop", shop);
 const owns = id => shop.owned.some(o => o[0] === id);
-const pointsEarned = () => { let n = 0; for (const id of flashed) n += BY_ID.get(id)?.pts || 0; return n; };
+const CITY_BONUS = 100;
+/* city items come from having flashed anything in that city; like points, they're worked out from what's flashed now */
+function cityItems() {
+  const been = new Set(); for (const id of flashed) been.add(BY_ID.get(id)?.city);
+  return CITY_ITEMS.filter(x => been.has(x.city));
+}
+const pointsEarned = () => { let n = cityItems().length * CITY_BONUS; for (const id of flashed) n += BY_ID.get(id)?.pts || 0; return n; };
 const pointsSpent = () => shop.owned.reduce((n, o) => n + o[1], 0);
 const fmtPts = n => `${Math.abs(n).toLocaleString()} ${Math.abs(n) === 1 ? "point" : "points"}`;
 function usableItems() {
   const earned = pointsEarned(), list = shop.owned.slice();
   let spent = pointsSpent();
   while (list.length && spent > earned) spent -= list.pop()[1];
-  return new Set(list.map(o => o[0]));
+  return new Set([...list.map(o => o[0]), ...cityItems().map(x => x.id)]);
 }
 let usable = usableItems(), lookVer = 1;
 /* what an invader wears: flashed ones keep their clothes unless something else was chosen for flashed */
@@ -1648,15 +1773,138 @@ function looksChanged() {
 let debtTimer = 0, usableTold = usable;
 function syncPoints() {
   const before = usable; usable = usableItems();
+  queueChests();
   if (before.size === usable.size && [...before].every(id => usable.has(id))) return;
   looksChanged();
   clearTimeout(debtTimer);
   debtTimer = setTimeout(() => {   // after the "unmarked" message, and only once for several changes in a row
-    const debt = pointsSpent() - pointsEarned(), lost = [...usableTold].filter(id => !usable.has(id)), back = [...usable].some(id => !usableTold.has(id));
+    const debt = pointsSpent() - pointsEarned(), gone = [...usableTold].filter(id => !usable.has(id)).map(id => ITEM.get(id));
+    const lost = gone.filter(x => !x.city), left = gone.filter(x => x.city), back = [...usable].some(id => !usableTold.has(id) && !ITEM.get(id).city);
     usableTold = usable;
-    if (lost.length) toast(`You’re ${fmtPts(debt)} in debt. ${lost.map(id => ITEM.get(id).name).join(", ")} ${lost.length > 1 ? "are" : "is"} locked until you flash more invaders.`, 5000);
+    if (lost.length) toast(`You’re ${fmtPts(debt)} in debt. ${lost.map(x => x.name).join(", ")} ${lost.length > 1 ? "are" : "is"} locked until you flash more invaders.`, 5000);
+    else if (left.length) toast(left.length > 1 ? `${left.length} city collectibles are locked again, and their bonus points are gone.` : `${left[0].city}’s collectible is locked again, and its ${CITY_BONUS} points are gone.`, 5000);
     else if (back) toast(debt > 0 ? `Some items are unlocked again. Still ${fmtPts(debt)} in debt.` : "Debt cleared. Your items are unlocked again 🎉", 5000);
   }, 1200);
+}
+
+/* ---------- city collectibles: a chest for every new city ---------- */
+const newCities = () => CITY_ITEMS.filter(x => usable.has(x.id) && !shop.seen.includes(x.id));
+let chestsReady = false, chestTimer = 0;   // not before the notes at start-up have had their turn
+function queueChests() {
+  if (!chestsReady || chestTimer || !newCities().length) return;
+  chestTimer = setTimeout(whenFree, 900, () => { chestTimer = 0; openChests(newCities()); });
+}
+/* only the item, with a white edge */
+function drawItem(canvas, it, scale = 4) {
+  const w = Math.max(...it.rows.map(x => x.length)), g = canvas.getContext("2d");
+  canvas.width = (w + 2) * scale; canvas.height = (it.rows.length + 2) * scale;
+  canvas.classList.add("hat");
+  paintItem(g, it, scale, scale, scale);
+  return canvas;
+}
+function paintItem(g, it, x0, y0, scale) {
+  const each = fn => it.rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== ".") fn(x0 + x * scale, y0 + y * scale, c); }));
+  g.fillStyle = "#fff"; each((x, y) => g.fillRect(Math.round(x - scale), Math.round(y - scale), scale * 3, scale * 3));
+  each((x, y, c) => { g.fillStyle = INKS[c]; g.fillRect(Math.round(x), Math.round(y), scale, scale); });
+}
+/* a chest shakes, bursts open, and the item floats out on a turning glow. 160 x 124 pixels */
+const chestScene = it => (g, t) => {
+  const px = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  const part = (a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), OPEN = 1, open = t >= OPEN, rise = 1 - (1 - part(OPEN, 1.9)) ** 3, glow = part(OPEN, 1.5);
+  const cx = 80, cy = 84 + (35 - 84) * rise + (rise === 1 ? Math.round(Math.sin((t - 1.9) * 2.4) * 2) : 0);
+  g.globalAlpha = 1; px("#150f29", 0, 0, 160, 124);
+  for (let i = 0; i < 30; i++) px((i * 5 + Math.floor(t * 3)) % 7 ? "#3b2f63" : "#a79fd0", (i * 53 + 9) % 160, (i * 31 + 4) % 96);
+  if (open) {
+    for (let i = 0; i < 12; i++) {   // rays
+      const a = i * Math.PI / 6 + t * .35, w = .13 + .04 * Math.sin(t * 3 + i);
+      g.globalAlpha = glow * (i % 2 ? .2 : .32); g.fillStyle = i % 2 ? "#ff44e9" : "#ffd24a";
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a - w) * 130, cy + Math.sin(a - w) * 130); g.lineTo(cx + Math.cos(a + w) * 130, cy + Math.sin(a + w) * 130); g.fill();
+    }
+    [[44, .1], [34, .16], [25, .26]].forEach(([rad, al]) => {
+      const q = (rad + Math.sin(t * 4) * 2) * glow; g.globalAlpha = al * glow; g.fillStyle = "#fff3c4";
+      for (let j = -q; j < q; j += 2) { const w = Math.sqrt(q * q - j * j); g.fillRect(Math.round((cx - w) / 2) * 2, Math.round((cy + j) / 2) * 2, Math.round(w) * 2, 2); }
+    });
+    g.globalAlpha = 1;
+  }
+  px("#0d0919", 0, 112, 160, 12); px("#3b2f63", 0, 112, 160, 1);
+  const shake = open ? 0 : Math.round(Math.sin(t * 48) * 2.4 * part(.25, .9)), hop = open ? 0 : Math.round(Math.abs(Math.sin(t * 12)) * 3 * part(.4, .9)), x = 54 + shake, y = 84 - hop;
+  const band = (yy, h) => { px("#ffd24a", x + 7, yy, 5, h); px("#ffd24a", x + 40, yy, 5, h); };
+  if (open) {   // the lid, tipped back, and light from inside
+    px("#5e3b26", x + 1, y - 17, 50, 15); px("#3d2516", x + 4, y - 14, 44, 12); band(y - 17, 15); px("#e39a1c", x + 1, y - 18, 50, 2);
+    px("#fff3c4", x + 2, y - 2, 48, 5);
+  }
+  if (rise > 0) {
+    const w = Math.max(...it.rows.map(q => q.length)), h = it.rows.length, size = Math.max(3, Math.min(6, Math.floor(Math.min(60 / w, 45 / h)))), now = Math.max(2, Math.round(size * (.4 + .6 * rise)));
+    paintItem(g, it, cx - w * now / 2, cy - h * now / 2, now);
+  }
+  px("#8a5a3c", x, y, 52, 28); px("#a9703f", x, y, 52, 3); px("#6b442d", x, y + 14, 52, 1); px("#5e3b26", x, y + 25, 52, 3); band(y, 28);
+  if (!open) { px("#8a5a3c", x, y - 11, 52, 11); px("#a9703f", x + 2, y - 13, 48, 3); px("#5e3b26", x, y - 1, 52, 2); band(y - 13, 13); }
+  px("#ffd24a", x + 21, y - 3, 10, 11); px("#15121f", x + 25, y + 1, 2, 4);
+  if (open) {
+    const age = t - OPEN;   // sparks fly out, then keep twinkling
+    if (age < 1.5) for (let i = 0; i < 34; i++) { const a = -Math.PI / 2 + ((i * 37) % 34 / 34 - .5) * 2.5, v = 62 + (i * 29) % 50; px(["#ffd24a", "#ff44e9", "#8ad7ff", "#ffffff"][i % 4], cx + Math.cos(a) * v * age, 82 + Math.sin(a) * v * age + 62 * age * age, 2, 2); }
+    for (let i = 0; i < 9; i++) if ((i + Math.floor(t * 5)) % 4 < 2) { const a = i * 2.4 + t * .2, d = 34 + (i * 13) % 20, sx = cx + Math.cos(a) * d, sy = cy + Math.sin(a) * d * .75; if (sy < 78) { px("#fff", sx, sy); if ((i + Math.floor(t * 5)) % 4) { px("#fff", sx - 1, sy, 3, 1); px("#fff", sx, sy - 1, 1, 3); } } }
+    g.globalAlpha = Math.max(0, 1 - age * 4); if (age < .25) px("#ffffff", 0, 0, 160, 124); g.globalAlpha = 1;
+  }
+};
+/* one chest after another; list is what was found since the last time */
+function openChests(list, i = 0) {
+  if (!list.length) return;
+  const it = list[i], last = i === list.length - 1;
+  if (!shop.seen.includes(it.id)) shop.seen.push(it.id);
+  saveShop();
+  const card = openModal(`<div class="chest"><canvas class="scene" width="160" height="124" role="img" aria-label="A chest opens, and out comes: ${esc(it.name)}"></canvas>
+    <div class="rv"><span class="wn-tag">NEW CITY${list.length > 1 ? ` · ${i + 1} OF ${list.length}` : ""}</span><h3>${esc(it.city)}</h3>
+      <p><b>${esc(it.name)}</b><br>A collectible from ${esc(it.city)}</p><p class="bonus">+${CITY_BONUS} points</p></div>
+    <div class="actions"><button class="btn ghost" id="chWear">Put it on</button><button class="btn primary" id="chNext">${last ? "Done" : "Next"}</button></div>
+    ${list.length - i > 2 ? `<button class="linkbtn" id="chSkip">Open them all at once</button>` : ""}</div>`);
+  playScene(card.querySelector(".scene"), chestScene(it), 4);
+  setTimeout(() => card.querySelector(".chest")?.classList.add("show"), REDUCE_MOTION.matches ? 0 : 1250);
+  $("#chWear").onclick = () => { const t = targetType(it); wear(t, it.slot, it.id); toast(`Your ${typeName(t)} invaders are wearing it`); $("#chWear").disabled = true; $("#chWear").textContent = "It’s on"; };
+  const end = () => list.length > 1 ? showHaul(list) : (closeModal(), queueChests());
+  $("#chNext").onclick = () => last ? end() : openChests(list, i + 1);
+  if ($("#chSkip")) $("#chSkip").onclick = () => { shop.seen = [...new Set([...shop.seen, ...list.map(x => x.id)])]; saveShop(); end(); };
+}
+function showHaul(list) {
+  const card = openModal(`<h3>${list.length} new cities</h3><p class="bonus">+${fmtPts(list.length * CITY_BONUS)}</p>
+    <div class="goods haul">${list.map(x => `<div class="good"><span class="pic"></span><b>${esc(x.name)}</b><small>${esc(x.city)}</small></div>`).join("")}</div>
+    <div class="actions" style="margin-top:14px"><button class="btn ghost" id="haulAll">See all ${CITY_ITEMS.length}</button><button class="btn primary" id="haulOk">Done</button></div>`);
+  card.querySelectorAll(".pic").forEach((b, i) => b.append(drawItem(document.createElement("canvas"), list[i])));
+  $("#haulOk").onclick = () => { closeModal(); queueChests(); };
+  $("#haulAll").onclick = () => { closeModal(); openCities(); queueChests(); };
+}
+/* the first time, for cities found before there were chests */
+function showChestIntro() {
+  const n = newCities().length; if (!n) return;
+  openModal(`<h3>${n === 1 ? "You have a chest to open" : `You have ${n} chests to open`}</h3>
+    <p>Every city has a collectible. You’ve already flashed invaders in ${n === 1 ? "one city" : `${n} cities`}, so ${n === 1 ? "it’s yours" : "those are yours"}, with ${CITY_BONUS} points ${n === 1 ? "on top" : "for each"}.</p>
+    <div class="actions"><button class="btn primary" id="ciNext">Next</button></div>`);
+  $("#ciNext").onclick = () => openChests(newCities());
+}
+/* every collectible, found or not */
+function openCities() {
+  const mine = CITY_ITEMS.filter(x => usable.has(x.id)), list = CITY_ITEMS.slice().sort((a, b) => usable.has(b.id) - usable.has(a.id) || a.city.localeCompare(b.city));
+  openSheet("cities", head("City collectibles", `Flash any invader in a city to get its collectible and ${CITY_BONUS} points.`) + `
+    <div class="progress"><p style="margin:0 0 8px"><b>${mine.length}</b> of ${CITY_ITEMS.length} found · +${(mine.length * CITY_BONUS).toLocaleString()} points</p><div class="bar"><i style="width:${(mine.length / CITY_ITEMS.length * 100).toFixed(1)}%"></i></div></div>
+    <div class="goods">${list.map(x => `<button class="good ${usable.has(x.id) ? "" : "locked"}" data-city="${x.id}"><span class="pic"></span><b>${esc(x.name)}</b><small>${usable.has(x.id) ? "" : "🔒 "}${esc(x.city)}</small></button>`).join("")}</div>`);
+  sheet.querySelectorAll("[data-city]").forEach(b => {
+    const it = ITEM.get(b.dataset.city);
+    b.querySelector(".pic").append(drawItem(document.createElement("canvas"), it));
+    b.onclick = () => showCityItem(it);
+  });
+}
+function showCityItem(it) {
+  const got = usable.has(it.id), place = cities.find(c => c.name === it.city), up = place ? place.list.filter(v => v.s !== 2).length : 0;
+  const card = openModal(`<div class="buy-pic"></div><h3>${esc(it.name)}</h3>
+    <p>From <b>${esc(it.city)}</b>. ${got ? "You have this one." : `Flash any invader there to get it, and ${CITY_BONUS} points. ${up === 1 ? "There’s one left" : `There are ${up.toLocaleString()}`} on the walls.`}</p>
+    <div class="actions"><button class="btn ghost" id="cyNo">Close</button><button class="btn primary" id="cyGo">${got ? "Put it on" : "Show the city"}</button></div>`);
+  card.querySelector(".buy-pic").append(got ? itemCanvas(it, previewType(it.slot), 8) : drawItem(document.createElement("canvas"), it, 10));
+  $("#cyNo").onclick = closeModal;
+  $("#cyGo").onclick = () => {
+    closeModal();
+    if (got) { const t = targetType(it); wear(t, it.slot, it.id); openCustomize(t); toast(`Your ${typeName(t)} invaders are wearing it`); }
+    else if (place) { closeSheet(); map.fitBounds(place.bounds, {padding: 60, maxZoom: 15, duration: 1200}); }
+  };
 }
 
 /* ---------- the Customize and Shop panels ---------- */
@@ -1680,7 +1928,7 @@ function openCustomize(type = custType) {
   const option = (slot, id, name, on, locked) => `<button class="opt" data-slot="${slot}" data-opt="${id}" aria-pressed="${on}" ${locked ? "data-locked" : ""}><span class="pic"></span><small>${locked ? "🔒 " : ""}${esc(name)}</small></button>`;
   const plain = slot => ["hat", "face", "extra"].includes(slot) ? "None" : "Original";
   const more = slot => `<button class="opt more" data-more="${slot}"><span class="pic">＋</span><small>Shop</small></button>`;
-  const ownedIn = slot => shop.owned.map(o => ITEM.get(o[0])).filter(x => x.slot === slot);
+  const ownedIn = slot => [...shop.owned.map(o => ITEM.get(o[0])), ...cityItems()].filter(x => x.slot === slot);
   const rows = isIcon ? `<div class="opts wrap">${option("icon", "", "Classic", appIcon() === ICON_CLASSIC)}${ownedIn("icon").map(x => option("icon", x.id, x.name, appIcon() === x, !usable.has(x.id))).join("")}${more("icon")}</div>
       <p class="small">This changes the icon in the menu straight away. An iPhone can’t change an icon that’s already on the Home Screen, so you’d add the app again with the new one.</p>
       <div class="actions" style="margin:12px 0 4px"><button class="btn ghost" id="icoHome">Put it on my Home Screen</button></div>`
@@ -1734,7 +1982,7 @@ function openShop(slot = shopSlot) {
   const keep = sheetFor?.type === "shop" && shopSlot === slot && sheet.classList.contains("open") ? sheet.scrollTop : 0;
   shopSlot = slot;
   const on = previewType(slot);
-  const left = pointsEarned() - pointsSpent(), list = ITEMS.filter(x => x.slot === slot), again = sheetFor?.type === "shop", side = again ? sheet.querySelector(".cats")?.scrollLeft : 0;
+  const left = pointsEarned() - pointsSpent(), list = ITEMS.filter(x => x.slot === slot && !x.city), again = sheetFor?.type === "shop", side = again ? sheet.querySelector(".cats")?.scrollLeft : 0;
   openSheet("shop", `<div class="sh-head cust-head"><button class="sbtn" id="toCust">‹ Customize</button><p class="sh-title" style="flex:1">Shop</p>${balancePill()}<button class="sh-close" aria-label="Close">✕</button></div>
     ${debtNote()}
     <p class="small" style="margin:0 0 10px">Invaders you mark as flashed give you their points. Unmark one and its points go too. Earned ${pointsEarned().toLocaleString()}, spent ${pointsSpent().toLocaleString()}.</p>
@@ -2430,8 +2678,8 @@ function openSettings() {
     switchStyle(prefs.style);
     sheet.querySelectorAll("[data-style]").forEach(x => x.setAttribute("aria-pressed", x === b));
   });
-  $("#tDes").onchange = e => { prefs.hideDestroyed = e.target.checked; savePrefs(); refreshData(); };
-  $("#tFl").onchange = e => { prefs.hideFlashed = e.target.checked; savePrefs(); refreshData(); };
+  $("#tDes").onchange = e => { prefs.hideDestroyed = e.target.checked; savePrefs(); refreshData(); drawEyes(); };
+  $("#tFl").onchange = e => { prefs.hideFlashed = e.target.checked; savePrefs(); refreshData(); drawEyes(); };
   sheet.querySelectorAll("[data-pts]").forEach(b => b.onclick = () => {
     const k = b.dataset.pts;
     if (k === "all") prefs.pts = [];
@@ -2465,9 +2713,10 @@ function saveBackup() {
 function restoreShop(text) {
   let j; try { j = JSON.parse(text).shop; } catch { return; }
   if (!j || !Array.isArray(j.owned)) return;
-  for (const o of j.owned) if (Array.isArray(o) && ITEM.has(o[0]) && Number.isFinite(o[1]) && o[1] >= 0 && !owns(o[0])) shop.owned.push([o[0], o[1]]);
+  for (const o of j.owned) if (Array.isArray(o) && ITEM.has(o[0]) && !ITEM.get(o[0]).city && Number.isFinite(o[1]) && o[1] >= 0 && !owns(o[0])) shop.owned.push([o[0], o[1]]);
   if (j.look && typeof j.look === "object") shop.look = {...shop.look, ...j.look};
   if (j.icon === null || ITEM.has(j.icon)) shop.icon = j.icon;
+  if (Array.isArray(j.seen)) shop.seen = [...new Set([...shop.seen, ...j.seen])];
   saveShop(); usable = usableTold = usableItems(); looksChanged();
 }
 function wireBackup() {
@@ -2488,6 +2737,23 @@ function idsFromText(t) {
   }
   return [...out];
 }
+/* ---------- quick filters, top right on phones: flashed (camera) and destroyed (rubble), crossed out while hidden ---------- */
+const SLASH = `<svg class="slash" viewBox="0 0 24 24" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M4 4l16 16"/></svg>`;
+$("#eyeD").innerHTML = `<svg viewBox="-1 -1 13 10" fill="currentColor" shape-rendering="crispEdges"><path d="${GLYPHS[2].flatMap((row, y) => [...row].map((c, x) => c === "X" ? `M${x} ${y}h1v1h-1z` : "")).join("")}"/></svg>`;
+function drawEyes() {
+  for (const [id, key] of [["#eyeF", "hideFlashed"], ["#eyeD", "hideDestroyed"]]) {
+    $(id).setAttribute("aria-pressed", !prefs[key]);
+    $(id).querySelector(".slash")?.remove();
+    if (prefs[key]) $(id).insertAdjacentHTML("beforeend", SLASH);
+  }
+}
+for (const [id, key, what] of [["#eyeF", "hideFlashed", "Flashed"], ["#eyeD", "hideDestroyed", "Destroyed"]]) $(id).onclick = () => {
+  prefs[key] = !prefs[key]; savePrefs(); refreshData(); drawEyes();
+  if (sheetFor?.type === "settings") openSettings();
+  toast(`${what} invaders ${prefs[key] ? "hidden" : "shown"}`, 1600);
+};
+drawEyes();
+
 /* ---------- side menu (drawer), like the conversation list in a chat app ---------- */
 const drawer = $("#drawer");
 function openDrawer() {
@@ -2495,6 +2761,7 @@ function openDrawer() {
   $("#drCard").innerHTML = `<div class="big">${done.toLocaleString()} <span>flashed</span></div>
     <div class="bar"><i style="width:${Math.min(100, done / total * 100).toFixed(1)}%"></i></div>
     <small>${(total - done).toLocaleString()} still on the walls to find</small>`;
+  $("#drCities").textContent = `${cityItems().length}/${CITY_ITEMS.length}`;
   $("#drFoot").textContent = `Version ${window.APP_VERSION} · ${INV.length.toLocaleString()} mosaics in ${cities.length} places`;
   drawer.querySelector('[data-go="install"]').hidden = !(IS_IOS && !STANDALONE);
   document.body.classList.add("drawer-open");
@@ -2522,6 +2789,7 @@ drawer.addEventListener("click", e => {
   else if (go === "settings") openSettings();
   else if (go === "offline") openOffline();
   else if (go === "customize") openCustomize();
+  else if (go === "cities") openCities();
   else if (go === "share") shareApp();
   else if (go === "install") { closeSheet(); showInstall(); }
   else if (go === "new") { closeSheet(); showWhatsNew(); }
@@ -4269,20 +4537,22 @@ function showUpdateNote(version, news) {
   };
 }
 /* the new version opened by itself (after Later, or a fresh open): show the same list once */
+const startChests = () => { chestsReady = true; if (newCities().length) { if (shop.seen.length) openChests(newCities()); else showChestIntro(); } };
 function showUpdated(from) {
   const list = newsSince(WHATS_NEW, from);
   store.set("newsSeen", window.APP_VERSION);
-  if (!list.length) return;
+  if (!list.length) { startChests(); return; }
   playNote(openModal(`${updateScene}<span class="wn-tag">VERSION ${esc(window.APP_VERSION)}</span>
     <h3>Invader Radar was updated</h3><p>Here’s what’s new since you last opened it:</p>
     <ul class="wn-list wn-scroll">${newsList(list)}</ul>
-    <div class="actions"><button class="btn primary" id="upOk">Let’s go</button></div>`));
-  $("#upOk").onclick = closeModal;
+    <div class="actions"><button class="btn primary" id="upOk">${newCities().length ? "Next" : "Let’s go"}</button></div>`));
+  $("#upOk").onclick = () => { closeModal(); startChests(); };
 }
-if (!store.get("introSeen", false)) store.set("newsSeen", window.APP_VERSION);   // everything is new to them
+if (!store.get("introSeen", false)) { store.set("newsSeen", window.APP_VERSION); chestsReady = true; }   // everything is new to them
 else {
   const from = store.get("newsSeen", "2.17.1");   // versions before these notes didn't keep track
   if (newer(window.APP_VERSION, from)) setTimeout(whenFree, 1200, () => showUpdated(from));
+  else setTimeout(whenFree, 1200, startChests);
 }
 
 /* ================= opened without a connection ================= */

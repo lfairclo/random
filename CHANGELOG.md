@@ -2,6 +2,15 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.21.0 (2 January 2027)
+
+### Added
+- **City collectibles.** The first invader you flash in a city opens a chest with something from there to wear, and 100 points. There are 83, one for every city that still has invaders on its walls. Menu → City collectibles shows them all. Cities you'd already been to get their chests after the update.
+- On phones, two buttons at the top right of the map hide or show flashed and destroyed invaders.
+
+### Changed
+- The umbrella is teal instead of purple.
+
 ## 2.20.1 (1 January 2027)
 
 ### Added
