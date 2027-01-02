@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.22.0";
+window.APP_VERSION = "2.23.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -321,6 +321,7 @@ body.drawer-open #scrim{opacity:1;pointer-events:auto}
 .lb-err{margin:6px 0 0;font-size:14px;color:var(--pink-text)}
 .lb-err:empty{display:none}
 .lb-form .hint{margin-top:10px}
+.pcard{display:block;width:100%;max-width:320px;height:auto;margin:0 auto;border-radius:var(--r-md)}
 .hint{margin:0 0 16px;font-size:15px;line-height:1.5}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .btn{flex:1;min-width:120px;height:48px;padding:0 18px;border-radius:var(--pill);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit;transition:transform .1s}
@@ -669,6 +670,7 @@ html.rnd body.drawer-open #drawer{transform:none}
      An older copy of the app reads this from the new page to say what an update brings, so keep it valid JSON. -->
 <script type="application/json" id="news">
 [
+["2.23.0", "🪪", "Your player card", "Dress an invader with everything you’ve bought and found, then share a picture of it with your points, invaders, cities and overall rank."],
 ["2.22.0", "🏆", "Leaderboard", "Choose a name, then type your friends’ names to follow their points. It’s in the menu."],
 ["2.21.0", "🎁", "City collectibles", "Flash your first invader in a city to get something from there to wear, and 100 points. There are 83 to find, all in the menu."],
 ["2.21.0", "✨", "New animations", "Collectibles burst out of a glowing chest, invaders land when you open the app, and there are little scenes for updates and for being offline."],
@@ -949,6 +951,7 @@ window.playBoot = function (opts) {
   <div class="dr-sect">Your collection</div>
   <button class="dr-item" data-go="cities"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M3 11h18v8H3zM10 11v3h4v-3"/></svg>City collectibles<span class="dr-n" id="drCities"></span></button>
   <button class="dr-item" data-go="board" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v1a4 4 0 0 0 3.4 4M17 6h3v1a4 4 0 0 1-3.4 4M12 15v4M8 20h8"/></svg>Leaderboard</button>
+  <button class="dr-item" data-go="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.8 16c.5-1.6 4.9-1.6 5.4 0M14 10h4M14 14h4"/></svg>My card</button>
   <button class="dr-item" data-go="import"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Import from Flash Invaders</button>
   <button class="dr-item" data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>Map, filters &amp; settings</button>
   <button class="dr-item" data-go="offline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 4-6 2.5v13L9 17l6 3 6-2.5V11"/><path d="M9 4v13M15 14v6M18 2v6M15.2 5.5 18 8.3l2.8-2.8"/></svg>Offline maps</button>
@@ -1819,8 +1822,8 @@ function boardSignIn() {
 const boardPath = () => `projects/${BOARD.project}/databases/(default)/documents`, BOARD_API = "https://firestore.googleapis.com/v1/";
 const boardDoc = name => `${boardPath()}/players/${name.toLowerCase()}`;
 const boardAuth = async () => ({Authorization: `Bearer ${await boardSignIn()}`, "Content-Type": "application/json"});
-/* only the clothes of OK invaders, by item id */
-const myLook = () => JSON.stringify(Object.fromEntries(Object.entries(lookFor(0, false)).filter(([k, it]) => it && k !== "mark").map(([k, it]) => [k, it.id])));
+/* only what the card's invader wears, by item id */
+const myLook = () => JSON.stringify(Object.fromEntries(Object.entries(cardLook()).filter(([k, it]) => it && k !== "mark" && k !== "icon").map(([k, it]) => [k, it.id])));
 function myScore() {
   const list = [...flashed].map(id => BY_ID.get(id)).filter(Boolean);
   return {points: pointsEarned(), count: list.length, cities: new Set(list.map(v => v.city)).size, look: myLook()};
@@ -1838,14 +1841,33 @@ async function boardWrite(name, score) {
   await boardFetch(BOARD_API + boardDoc(name), {method: "PATCH", headers, body: JSON.stringify({fields: {
     name: {stringValue: name}, uid: {stringValue: board.uid}, points: int(score.points), count: int(score.count), cities: int(score.cities), look: {stringValue: score.look}}})});
 }
+/* the overall rank. "ranks" holds everyone's points and nothing else, so it can be counted without showing who is on it */
+const rankUrl = () => `${BOARD_API}${boardPath()}/ranks/${board.uid}`;
+async function rankWrite(points) {
+  await boardFetch(rankUrl(), {method: "PATCH", headers: await boardAuth(), body: JSON.stringify({fields: {points: {integerValue: String(points)}}})});
+}
+async function boardRank() {
+  if (!boardOn() || !board.me || board.me.ranked === undefined) return;
+  const count = async where => {
+    const j = await boardFetch(`${BOARD_API}${boardPath()}:runAggregationQuery`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({structuredAggregationQuery: {structuredQuery: {from: [{collectionId: "ranks"}], ...where}, aggregations: [{alias: "n", count: {}}]}})});
+    return parseInt(j[0]?.result?.aggregateFields?.n?.integerValue, 10);
+  };
+  const [above, all] = await Promise.all([count({where: {fieldFilter: {field: {fieldPath: "points"}, op: "GREATER_THAN", value: {integerValue: String(board.me.ranked)}}}}), count({})]);
+  if (Number.isFinite(above) && Number.isFinite(all)) { board.rank = {n: above + 1, of: Math.max(all, above + 1)}; saveBoard(); }
+}
 /* send my score, if it isn't what was sent last */
 function boardPush() {
   if (!boardOn() || !board.me) return Promise.resolve();
   return boardPushing ||= (async () => {
     const score = myScore(), key = JSON.stringify(score), me = board.me;
-    if (me.sent === key) return;
-    await boardWrite(me.name, score);
-    if (board.me === me) { me.sent = key; saveBoard(); }
+    if (me.sent !== key) {
+      await boardWrite(me.name, score);
+      if (board.me === me) { me.sent = key; saveBoard(); }
+    }
+    if (me.ranked !== score.points) {
+      await rankWrite(score.points);
+      if (board.me === me) { me.ranked = score.points; saveBoard(); }
+    }
   })().finally(() => { boardPushing = null; });
 }
 function boardQueue(wait = 8000) {
@@ -1867,9 +1889,9 @@ async function boardLoad() {
 const boardWhy = e => e.status === 429 ? "The leaderboard is very busy. Try again later." : e.status ? "The leaderboard isn’t working right now. Try again later." : "Can’t reach the leaderboard. Check your connection.";
 function openBoard() { drawBoard(navigator.onLine === false ? "off" : "load"); if (navigator.onLine !== false) refreshBoard(); }
 async function refreshBoard() {
-  const [push, load] = await Promise.allSettled([boardPush(), boardLoad()]);
+  const [push, load] = await Promise.allSettled([boardPush().then(boardRank), boardLoad()]);
   if (push.reason) boardLost(push.reason);
-  if (sheetFor?.type === "board") drawBoard(load.reason || (push.reason && !push.reason.lost) ? "off" : "");
+  if (sheetFor?.type === "board") drawBoard(load.reason || (push.reason && !push.reason.lost && push.reason.status !== 403) ? "off" : "");
 }
 function drawBoard(state = "") {
   const typed = sheetFor?.type === "board" ? {me: $("#lbName")?.value, them: $("#lbAdd")?.value, at: document.activeElement?.id} : {};
@@ -1877,15 +1899,15 @@ function drawBoard(state = "") {
     ...board.follow.map(k => ({key: k, name: k, points: 0, count: 0, cities: 0, look: {}, ...board.seen[k]}))]
     .sort((a, b) => !!a.gone - !!b.gone || b.points - a.points || b.count - a.count || a.name.localeCompare(b.name));
   const old = Math.min(...board.follow.map(k => board.seen[k]?.at || Infinity));
-  openSheet("board", head("Leaderboard", "You and the people you follow.") + `
+  openSheet("board", head("Leaderboard", board.me && board.rank ? `You’re <b>#${board.rank.n.toLocaleString()}</b> of ${board.rank.of.toLocaleString()} ${board.rank.of === 1 ? "player" : "players"} overall.` : "You and the people you follow.") + `
     ${state === "off" ? `<div class="note" role="status">Can’t reach the leaderboard right now.${Number.isFinite(old) ? ` Scores are from ${new Date(old).toLocaleDateString(undefined, {day: "numeric", month: "long"})}.` : ""}</div>` : ""}
     <ol class="lb">${rows.map((r, i) => `<li class="${r.me ? "mine" : ""}"><span class="lb-n">${r.gone ? "–" : i + 1}</span><span class="lb-pic"></span>
       <span class="lb-who"><b>${esc(r.name)}${r.me && board.me ? " <em>You</em>" : ""}</b><small>${r.gone ? "No longer on the leaderboard" : `${r.count.toLocaleString()} invader${r.count === 1 ? "" : "s"} · ${r.cities.toLocaleString()} ${r.cities === 1 ? "city" : "cities"}`}</small></span>
       <span class="lb-pts">${r.gone ? "" : r.points.toLocaleString()}</span>${r.me ? '<span class="lb-x"></span>' : `<button class="lb-x" data-drop="${esc(r.key)}" aria-label="Stop following ${esc(r.name)}">✕</button>`}</li>`).join("")}</ol>
     <form class="lb-form" id="lbFollow"><label class="label" for="lbAdd">Follow someone</label><div><input class="field" id="lbAdd" maxlength="20" placeholder="Their leaderboard name" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go"><button class="btn primary">Follow</button></div><p class="lb-err" role="alert"></p></form>
-    ${board.me ? `<p class="hint">Friends can follow you by typing <b>${esc(board.me.name)}</b>. Your score updates by itself. <button class="linkbtn" id="lbLeave">Leave the leaderboard</button></p>`
+    ${board.me ? `<p class="hint">Friends can follow you by typing <b>${esc(board.me.name)}</b>. Your score updates by itself. <button class="linkbtn" id="lbCard">Share my card</button> <button class="linkbtn" id="lbLeave">Leave the leaderboard</button></p>`
       : `<form class="lb-form" id="lbJoin"><label class="label" for="lbName">Choose a name so friends can follow you</label><div><input class="field" id="lbName" maxlength="20" placeholder="Not your real name" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go"><button class="btn primary">Join</button></div><p class="lb-err" role="alert"></p>
-        <p class="hint">Anyone who types your name can see your points, how many invaders and cities you’ve flashed, and what your invader wears. They can’t see which invaders, or where you are.</p></form>`}`);
+        <p class="hint">Anyone who types your name can see your points, how many invaders and cities you’ve flashed, and what your invader wears. They can’t see which invaders, or where you are. Your points also count towards everyone’s overall rank, without your name.</p></form>`}`);
   sheet.querySelectorAll(".lb-pic").forEach((el, i) => {
     const look = Object.fromEntries(["color", "hat", "face", "body", "extra", "edge"].map(k => [k, ITEM.get(rows[i].look?.[k]) || null]));
     el.append(drawLook(document.createElement("canvas"), 0, {scale: 2, look}));
@@ -1926,7 +1948,9 @@ function drawBoard(state = "") {
     try { await boardWrite(name, score); } catch (e) { if (e.status === 403) return `${name} is taken. Try another name.`; throw e; }
     board.me = {name, sent: JSON.stringify(score)}; board.follow = board.follow.filter(x => x !== name.toLowerCase()); saveBoard();
     toast(`You’re on the leaderboard as ${name} 🎉`);
+    await boardPush().then(boardRank).catch(() => {});
   });
+  if ($("#lbCard")) $("#lbCard").onclick = openCard;
   if ($("#lbLeave")) $("#lbLeave").onclick = () => {
     openModal(`<h3>Leave the leaderboard?</h3><p>${esc(board.me.name)} and your score are deleted from it, and someone else could take the name. Your flashed invaders and points stay.</p>
       <div class="actions"><button class="btn ghost" id="lvNo">Stay</button><button class="btn primary" id="lvYes">Leave</button></div>`);
@@ -1935,8 +1959,10 @@ function drawBoard(state = "") {
       const b = $("#lvYes"); b.disabled = true; clearTimeout(boardTimer);
       try {
         await boardPushing?.catch(() => {});
+        await boardFetch(rankUrl(), {method: "DELETE", headers: await boardAuth()}).catch(e => { if (e.status !== 403 && e.status !== 404) throw e; });
+        board.me.ranked = undefined;
         await boardFetch(BOARD_API + boardDoc(board.me.name), {method: "DELETE", headers: await boardAuth()});
-        board.me = null; saveBoard(); toast("You’ve left the leaderboard");
+        board.me = board.rank = null; saveBoard(); toast("You’ve left the leaderboard");
       } catch (e) { e.lost ? boardLost(e) : toast(boardWhy(e), 4000); }
       closeModal(); if (sheetFor?.type === "board") drawBoard();
     };
@@ -1952,6 +1978,117 @@ function restoreBoard(text) {
   if (Array.isArray(j.follow)) board.follow = [...new Set([...board.follow, ...j.follow.filter(n => typeof n === "string" && BOARD_NAME.test(n)).map(n => n.toLowerCase())])].slice(0, BOARD_MAX);
   if (!board.me && BOARD_NAME.test(j.me?.name || "") && typeof j.token === "string") { board.me = {name: j.me.name}; board.token = j.token; board.uid = null; boardId = null; }
   saveBoard(); boardQueue(3000);
+}
+
+/* ---------- the player card: a picture to share, with an invader dressed just for it ---------- */
+const CARD_SLOTS = [["color", "Color"], ["hat", "Hat"], ["face", "Face"], ["body", "Body"], ["extra", "Accessory"], ["edge", "Outline"], ["icon", "Background"], ["mark", "Stamp"]];
+/* what the card's invader wears. Until something is chosen for it, the same as OK invaders on the map */
+function cardLook() {
+  const mine = shop.look.card || {}, map = lookFor(0, false), out = {};
+  for (const [k] of CARD_SLOTS) {
+    const id = mine[k];
+    out[k] = id === undefined ? (k === "icon" || k === "mark" ? null : map[k]) : id !== "none" && usable.has(id) ? ITEM.get(id) : null;
+  }
+  return out;
+}
+const CARD_W = 1080, CARD_H = 1350;
+function drawCard(canvas) {
+  canvas.width = CARD_W; canvas.height = CARD_H;
+  const g = canvas.getContext("2d"), look = cardLook(), score = myScore(), font = (px, w = 700) => `${w} ${px}px Silkscreen, ui-monospace, Menlo, monospace`;
+  const text = (s, x, y, px, color, {align = "left", max = 960, w = 700} = {}) => {
+    g.font = font(px, w); while (px > 16 && g.measureText(s).width > max) g.font = font(--px, w);
+    g.fillStyle = color; g.textAlign = align; g.textBaseline = "alphabetic"; g.fillText(s, x, y);
+  };
+  g.fillStyle = "#1b1530"; g.fillRect(0, 0, CARD_W, CARD_H);
+  text("INVADER RADAR", 60, 108, 46, "#ff7af0");
+  // the picture, with stepped corners
+  const X = 60, Y = 150, W = 960, H = 630, bg = look.icon, step = 12;
+  g.save(); g.beginPath();
+  for (const [x, y, w, h] of [[2, 0, -4, 0], [1, 1, -2, -2], [0, 2, 0, -4]]) g.rect(X + x * step, Y + y * step, W + w * step, H + h * step);
+  g.clip();
+  if (Array.isArray(bg?.bg)) { const c = g.createLinearGradient(0, Y, 0, Y + H); bg.bg.forEach((q, i) => c.addColorStop(i / (bg.bg.length - 1), q)); g.fillStyle = c; } else g.fillStyle = bg?.bg || "#33265c";
+  g.fillRect(X, Y, W, H);
+  const mx = X + W / 2, my = Y + H / 2;
+  if (bg?.radar) {
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(73,224,200,${(.5 * (1 - i / 60) ** 1.6).toFixed(3)})`; g.beginPath(); g.moveTo(mx, my); g.arc(mx, my, 290, -Math.PI / 5 - (i + 1.3) * .025, -Math.PI / 5 - i * .025); g.fill(); }
+    for (const [q, a] of [[290, .9], [200, .5]]) { g.strokeStyle = `rgba(73,224,200,${a})`; g.lineWidth = 10; g.beginPath(); g.arc(mx, my, q, 0, 7); g.stroke(); }
+  } else {   // pixel stars, always in the same places
+    g.fillStyle = bg?.ink?.[0] || "#ff7af0"; g.globalAlpha = .28;
+    for (let i = 0; i < 34; i++) { const q = 6 + (i % 3) * 3; g.fillRect(X + (i * 283 + 71) % W, Y + (i * 197 + 43) % H, q, q); }
+    g.globalAlpha = 1;
+  }
+  const inv = drawLook(document.createElement("canvas"), 0, {scale: 1, look}), cell = Math.max(1, Math.min(44, Math.floor(Math.min(800 / inv.width, 540 / inv.height))));
+  g.imageSmoothingEnabled = false;
+  g.drawImage(inv, Math.round(mx - inv.width * cell / 2), Math.round(my - inv.height * cell / 2), inv.width * cell, inv.height * cell);
+  if (look.mark) {   // a stamp in the corner
+    const m = look.mark.m || TICK, q = 14, sx = X + W - 7 * q - 46, sy = Y + H - 6 * q - 46;
+    for (const [c, e] of [["#fff", 1], [look.mark.ink[0], 0]]) { g.fillStyle = c; m.forEach((row, y) => [...row].forEach((v, x) => { if (v === "X") g.fillRect(sx + (x - e) * q, sy + (y - e) * q, (1 + 2 * e) * q, (1 + 2 * e) * q); })); }
+  }
+  g.restore();
+  text(board.me?.name || "My invaders", 60, 884, 76, "#ffffff");
+  const rank = board.me && board.rank, cells = [[score.points, score.points === 1 ? "point" : "points"], [score.count, score.count === 1 ? "invader" : "invaders"], [score.cities, score.cities === 1 ? "city" : "cities"]];
+  if (rank) cells.push(["#" + rank.n.toLocaleString(), `of ${rank.of.toLocaleString()} ${rank.of === 1 ? "player" : "players"}`]);
+  const cols = rank ? 2 : 3, gap = 24, w = (960 - gap * (cols - 1)) / cols, h = rank ? 160 : 200;
+  cells.forEach(([n, label], i) => {
+    const x = 60 + (i % cols) * (w + gap), y = (rank ? 926 : 970) + Math.floor(i / cols) * (h + gap);
+    g.fillStyle = i === 3 ? "#ff44e9" : "#2c2349"; g.fillRect(x + 8, y, w - 16, h); g.fillRect(x, y + 8, w, h - 16);
+    text(typeof n === "number" ? n.toLocaleString() : n, x + 32, y + h / 2 + 12, 68, i === 3 ? "#1b1530" : "#ffffff", {max: w - 64});
+    text(label.toUpperCase(), x + 32, y + h - 26, 30, i === 3 ? "#1b1530" : "#c3b8e6", {max: w - 64, w: 400});
+  });
+  text((location.host + location.pathname).replace(/(index\.html|\/)$/, ""), 60, 1318, 26, "#a89cd0", {w: 400});
+  return canvas;
+}
+let cardFile = null, cardTurn = 0;
+/* the picture is made ahead of time: an iPhone only opens the share sheet straight after a tap */
+function paintCard() {
+  const c = $("#pcard"); if (!c) return;
+  const turn = ++cardTurn; cardFile = null;
+  drawCard(c);
+  const s = myScore();
+  c.setAttribute("aria-label", `${board.me?.name || "My invaders"}: ${s.points} points, ${s.count} invaders, ${s.cities} cities${board.me && board.rank ? `, rank ${board.rank.n} of ${board.rank.of}` : ""}`);
+  c.toBlob(b => { if (b && turn === cardTurn) cardFile = new File([b], "invader-radar-card.png", {type: "image/png"}); }, "image/png");
+}
+async function shareCard() {
+  const file = cardFile; if (!file) { toast("Making the picture. Try again in a second."); return; }
+  if (navigator.canShare?.({files: [file]})) {
+    try { await navigator.share({files: [file]}); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(file), download: file.name});
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("Card saved as a picture");
+}
+function drawCardSheet() {
+  const again = sheetFor?.type === "card" && sheet.classList.contains("open"), top = again ? sheet.scrollTop : 0, side = again ? [...sheet.querySelectorAll(".opts")].map(o => o.scrollLeft) : [];
+  const look = cardLook(), have = slot => [...shop.owned.map(o => ITEM.get(o[0])), ...cityItems()].filter(x => x.slot === slot);
+  const opt = (slot, x, name) => `<button class="opt" data-slot="${slot}" data-opt="${x?.id || "none"}" aria-pressed="${look[slot]?.id === x?.id}" ${x && !usable.has(x.id) ? "data-locked" : ""}><span class="pic"></span><small>${x && !usable.has(x.id) ? "🔒 " : ""}${esc(name)}</small></button>`;
+  openSheet("card", head("My card", "Dress your invader, then share the picture.") + `
+    <canvas id="pcard" class="pcard" role="img"></canvas>
+    <div class="actions" style="margin:12px 0 16px"><button class="btn primary" id="cdShare">Share card</button></div>
+    ${boardOn() && !board.me ? `<div class="note">Join the leaderboard to get your name and overall rank on your card. <button class="linkbtn" id="cdJoin">Open the leaderboard</button></div>` : ""}
+    ${CARD_SLOTS.map(([slot, name]) => `<p class="label">${name}</p><div class="opts">${opt(slot, null, ["color", "body", "edge", "icon"].includes(slot) ? "Original" : "None")}${have(slot).map(x => opt(slot, x, x.name)).join("")}<button class="opt more" data-more="${slot}"><span class="pic">＋</span><small>Shop</small></button></div>`).join("")}
+    <p class="small">Your invader looks like this on the leaderboard too. The ones on the map don’t change.</p>`);
+  if (again) { sheet.scrollTop = top; sheet.querySelectorAll(".opts").forEach((o, i) => o.scrollLeft = side[i] || 0); }
+  paintCard();
+  sheet.querySelectorAll("[data-opt]").forEach(b => {
+    const {slot} = b.dataset, it = ITEM.get(b.dataset.opt), pic = b.querySelector(".pic");
+    if (slot === "icon") pic.append(drawAppIcon(Object.assign(document.createElement("canvas"), {className: "appico"}), it || {bg: "#33265c", ink: ["#ff44e9"]}, 120));
+    else if (slot === "mark") pic.append(it ? itemCanvas(it, "f") : "–");
+    else pic.append(drawLook(document.createElement("canvas"), 0, {look: {...look, [slot]: it || null}}));
+    b.onclick = () => {
+      if (b.hasAttribute("data-locked")) { toast(`${it.name} is locked until you flash more invaders.`, 4000); return; }
+      // the first change copies what the map look gives it, so later map changes leave the card alone
+      const now = Object.fromEntries(CARD_SLOTS.map(([k]) => [k, shop.look.card?.[k] ?? look[k]?.id ?? "none"]));
+      shop.look.card = {...now, [slot]: it ? it.id : "none"}; saveShop(); boardQueue(); drawCardSheet();
+    };
+  });
+  sheet.querySelectorAll("[data-more]").forEach(b => b.onclick = () => { custType = "0"; openShop(b.dataset.more); });
+  $("#cdShare").onclick = shareCard;
+  if ($("#cdJoin")) $("#cdJoin").onclick = openBoard;
+}
+function openCard() {
+  drawCardSheet();
+  Promise.all(["700 60px Silkscreen", "400 30px Silkscreen"].map(f => document.fonts?.load(f))).then(paintCard, () => {});
+  if (board.me && navigator.onLine !== false) boardPush().then(boardRank).then(paintCard).catch(boardLost);
 }
 
 /* after any change to what's flashed: points may have come or gone */
@@ -2977,6 +3114,7 @@ drawer.addEventListener("click", e => {
   else if (go === "customize") openCustomize();
   else if (go === "cities") openCities();
   else if (go === "board") openBoard();
+  else if (go === "card") openCard();
   else if (go === "share") shareApp();
   else if (go === "install") { closeSheet(); showInstall(); }
   else if (go === "new") { closeSheet(); showWhatsNew(); }

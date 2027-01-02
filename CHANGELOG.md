@@ -2,6 +2,12 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.23.0 (2 January 2027)
+
+### Added
+- **Your player card.** Menu → My card makes a picture to share with your points, invaders, cities and overall rank. Its invader has its own look, and can wear anything you've bought or found in a city. App icons work as backgrounds, and flashed marks as a stamp. The leaderboard shows the same invader.
+- **Overall rank.** If you're on the leaderboard, it now shows your place among everyone on it, not only the people you follow. Ranks are counted from a list of points without names.
+
 ## 2.22.0 (2 January 2027)
 
 ### Added

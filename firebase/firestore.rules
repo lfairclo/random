@@ -3,8 +3,8 @@ rules_version = '2';
 // A name belongs to whoever made it, and only they can change or delete it.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function whole(n, max) { return n is int && n >= 0 && n <= max; }
     match /players/{key} {
-      function whole(n, max) { return n is int && n >= 0 && n <= max; }
       function valid() {
         let d = request.resource.data;
         return request.auth != null
@@ -20,6 +20,14 @@ service cloud.firestore {
       allow create: if valid();
       allow update: if valid() && resource.data.uid == request.auth.uid;
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+    // Everyone's points and nothing else, so the app can count who is ahead. No names in here.
+    match /ranks/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['points']) && request.resource.data.keys().hasAll(['points'])
+        && whole(request.resource.data.points, 1000000);
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
   }
 }

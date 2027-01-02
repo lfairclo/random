@@ -32,6 +32,14 @@ try {
   check("can't delete someone else", await call("DELETE", k, b), 403);
   const r = await (await fetch(`${DOCS}:batchGet`, {method: "POST", headers: json, body: JSON.stringify({documents: [`projects/${project}/databases/(default)/documents/players/${k}`]})})).json();
   check("following works", r[0]?.found?.fields?.points?.integerValue, "200");
+  const rank = (method, who, user, fields) => fetch(`${DOCS}/ranks/${who}`, {method, headers: {...json, Authorization: `Bearer ${user.idToken}`}, body: fields && JSON.stringify({fields})}).then(r => r.status);
+  check("can send your points for the ranking", await rank("PATCH", a.localId, a, {points: {integerValue: "200"}}), 200);
+  check("can't send points for someone else", await rank("PATCH", a.localId, b, {points: {integerValue: "0"}}), 403);
+  check("no names in the ranking", await rank("PATCH", a.localId, a, {points: {integerValue: "200"}, name: {stringValue: name}}), 403);
+  const q = await (await fetch(`${DOCS}:runAggregationQuery`, {method: "POST", headers: json, body: JSON.stringify({structuredAggregationQuery: {structuredQuery: {from: [{collectionId: "ranks"}], where: {fieldFilter: {field: {fieldPath: "points"}, op: "GREATER_THAN", value: {integerValue: "199"}}}}, aggregations: [{alias: "n", count: {}}]}})})).json();
+  check("the ranking can be counted", Number(q[0]?.result?.aggregateFields?.n?.integerValue) >= 1, true);
+  check("can't delete someone else's points", await rank("DELETE", a.localId, b), 403);
+  check("can delete your own points", await rank("DELETE", a.localId, a), 200);
 } finally {
   check("can leave", await call("DELETE", k, a), 200);
   for (const u of [a, b]) await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${key}`, {method: "POST", headers: json, body: JSON.stringify({idToken: u.idToken})});

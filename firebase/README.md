@@ -12,7 +12,9 @@ Use the newest Firebase tools: `npx -y firebase-tools@latest`. Run the commands 
 6. In `../index.html`, fill in `const BOARD = {project: "ID", key: "API KEY"};`. Both are public values, so they belong in the code.
 7. `node check.mjs` from this folder. Every line must say `ok`.
 
-Then release it:
+After changing `firestore.rules`, run `deploy --only firestore:rules --project invader-radar-mdxvfr`, then `node check.mjs`.
+
+For the first release:
 
 - Raise `APP_VERSION` to the next minor version, such as 2.22.0.
 - Add a line at the top of the `news` list in `index.html`, with that version: `["2.22.0", "🏆", "Leaderboard", "Choose a name, then type your friends’ names to follow their points. It’s in the menu."],`
