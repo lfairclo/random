@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.21.1";
+window.APP_VERSION = "2.21.2";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -649,28 +649,12 @@ html.rnd body.drawer-open #drawer{transform:none}
      An older copy of the app reads this from the new page to say what an update brings, so keep it valid JSON. -->
 <script type="application/json" id="news">
 [
-["2.21.1", "🌴", "Miami’s palm tree", "Miami’s collectible is now a palm tree instead of a roller skate."],
-["2.21.0", "🎁", "City collectibles", "Flash your first invader in a city to open a chest: a collectible from there, and 100 points. There are 83, and you can see them all in the menu."],
-["2.21.0", "📷", "Quick map buttons", "On phones, hide or show flashed and destroyed invaders from the top right of the map."],
-["2.21.0", "☂️", "New umbrella", "It’s teal now, so it doesn’t look like a hidden invader."],
-["2.20.1", "👀", "Try before you buy", "Switch the shop’s preview between OK, damaged, destroyed, hidden and flashed invaders."],
-["2.20.0", "🎈", "Accessories", "New in the shop: balloons, an umbrella, a paintbrush and more to hold, and tile trails to leave behind."],
-["2.20.0", "📱", "Three more app icons", "Black and white, dark gray, and a radar with an invader in the middle."],
-["2.19.0", "🎨", "Customize your invaders", "Flash invaders to earn their points, then spend them in the shop on colors, hats, glasses, bodies and more, for each type of invader."],
-["2.19.0", "📱", "Choose your app icon", "Pick a new icon in Customize. It changes in the menu straight away, with steps for your Home Screen."],
-["2.18.0", "🔔", "Update notes", "When there’s a new version, you get a note with everything that’s new since yours, and a button to update."],
-["2.17.1", "🔧", "Full screen on iPhone", "Fixed the empty strip at the bottom of the Home Screen app."],
-["2.17.0", "🛸", "They’re landing", "An animation plays when you open the app. Tap to skip it, or turn it off in Map & settings."],
-["2.16.0", "🛰️", "Offline maps in the menu", "Open the menu to save a city. If you open the app with no connection, it tells you what you can still use."],
-["2.15.0", "📴", "Works offline", "The app and all invaders are saved on your device. Save a city’s streets in Menu → Offline maps."],
-["2.14.0", "🚦", "Traffic and leaving times", "Driving times now include traffic. Leave now, or pick a day and time on the route."],
-["2.13.0", "📷", "Real photos", "Tap an invader, then Photos, to see it in the street and close up. Pictures come from Invader Spotter."],
-["2.12.0", "🚩", "Start at an invader", "When you pick your own invaders, start where you are, at the best invader for a short route, or at one you choose."],
-["2.12.0", "🚗", "Driving routes", "Switch any route between walking and driving, with driving directions and time to park."],
-["2.11.0", "📍", "Search for an address", "Type a street, address or place into the search bar to jump there and see the invaders around it."],
-["2.11.0", "👾", "Invaders sooner, groups later", "A whole city now shows its invaders one by one. Groups are only for zoomed-out views, and tapping one fits all its invaders on the screen."],
-["2.11.0", "🔢", "Two numbers on groups again", "Pink for invaders still up, grey for destroyed."],
-["2.11.0", "🗺️", "Map styles keep your invaders", "Changing between Streets, Light, Dark and Satellite no longer makes them disappear."]
+["2.21.0", "🎁", "City collectibles", "Flash your first invader in a city to get something from there to wear, and 100 points. There are 83 to find, all in the menu."],
+["2.21.0", "✨", "New animations", "Collectibles burst out of a glowing chest, invaders land when you open the app, and there are little scenes for updates and for being offline."],
+["2.19.0", "🎨", "Customize and the shop", "Flash invaders to earn points, then spend them on colors, hats, accessories and app icons."],
+["2.16.0", "📴", "No Wi-Fi mode", "The app and all the invaders work without a connection. Save a city’s streets in Menu → Offline maps."],
+["2.14.0", "🚗", "Driving and traffic", "Routes can be driven as well as walked, with live traffic and a leaving time."],
+["2.13.0", "📷", "Real photos", "Tap an invader, then Photos, to see it in the street."]
 ]
 </script>
 <script>
@@ -4472,42 +4456,12 @@ function showInstall() {
 }
 /* "What's new" in the menu. For a future update, add to the list at the top of <body>. */
 const WHATS_NEW = readNews(document.getElementById("news").textContent);
-const WHATS_NEW_210 = [
-  [`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`, "Search at the bottom", "The search bar, your location button and the Nearby and Routes buttons now sit at the bottom, in easy reach of your thumb."],
-  [`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 16h11"/></svg>`, "A new side menu", "Tap the button in the top-left corner for your progress, saved routes, importing, settings and help, all in one list."],
-  [`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 20.5 12 16l7.5 4.5z"/></svg>`, "Simpler invader panel", "One big button to mark an invader as flashed, with Directions, Photos and Copy location underneath."],
-  [`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>`, "A fresh look", "Hot pink on charcoal, like the mosaics themselves, with calmer, solid panels and a quieter map."]
-];
-const WHATS_NEW_ROUTES = [
-  ["🧩", "No invader left out", "Suggested routes now cover every invader you haven’t flashed in a city, each on exactly one route."],
-  ["📌", "Areas that stay put", "Suggested areas no longer reshuffle as you flash. Each one shows how many are left, like “6 of 14 left”."],
-  ["🚩", "Choose where to start", "Suggested routes start at the first invader or where you are, and can loop back to the start."],
-  ["⏱️", "Choose how long", "Pick routes of about 1 hour, 2 hours or half a day, and sort them by invaders or points per hour."],
-  ["✅", "Truer times", "List times count the transport you ticked, and show the real time once you’ve opened a route."],
-  ["🗺️", "See each area", "Tap Map next to a suggested route to see its area outlined on the map."],
-  ["✕", "Drop a stop", "Take any invader off a route before you start or save it."],
-  ["📷", "Instagram from Photos", "Tap an invader, then Photos, to open its Instagram hashtag."]
-];
-const WHATS_NEW_28 = [
-  ["🗺️", "Open routes in Maps", "Any route can now open in Google Maps or Apple Maps, as a whole route or leg by leg, walking, cycling or by public transport."],
-  ["👾", "Icons that show the state", "Damaged invaders look broken, destroyed ones are a crumpled heap, hidden ones are hollow, and ones you’ve flashed get a tick."],
-  ["🎯", "Filter by points", "In the menu, choose to see only invaders worth 10, 20, 30, 40, 50 or 100 points."],
-  ["🔢", "Clearer groups", "Grouped invaders now show two numbers: pink for ones still up and grey for destroyed."],
-  ["💾", "Save your routes", "Tap Save on any route to keep it. Find it again in Routes → Saved, where you can rename or delete it."],
-  ["↕️", "Smaller route panel", "Routes now cover less of the map. Swipe the panel down to shrink it, or up to see every stop."],
-  ["🚆", "Simpler transport list", "Pick buses, trains and more from a plain list in Routes → Make my own."],
-  ["⏱️", "Steadier travel times", "Times now allow an average 5 minute wait for each bus or train, instead of using live timetables."]
-];
 function showWhatsNew() {
-  const li = ([i, h, s]) => `<li><span class="wi" aria-hidden="true">${i}</span><div><b>${h}</b><span>${s}</span></div></li>`;
   const card = openModal(`
     ${updateScene}
     <span class="wn-tag">VERSION ${esc(window.APP_VERSION)}</span>
     <h3>What’s new in Invader Radar</h3>
     <ul class="wn-list">${newsList(WHATS_NEW)}</ul>
-    <p class="label" style="margin:0 0 4px">A new look</p><ul class="wn-list">${WHATS_NEW_210.map(li).join("")}</ul>
-    <p class="label" style="margin:0 0 4px">Better suggested routes</p><ul class="wn-list">${WHATS_NEW_ROUTES.map(li).join("")}</ul>
-    <p class="label" style="margin:0 0 4px">Also new recently</p><ul class="wn-list">${WHATS_NEW_28.map(li).join("")}</ul>
     <div class="actions"><button class="btn primary" id="wnOk">Let’s go</button></div>`);
   playNote(card);
   $("#wnOk").onclick = closeModal;
@@ -4551,7 +4505,7 @@ function showUpdated(from) {
 }
 if (!store.get("introSeen", false)) { store.set("newsSeen", window.APP_VERSION); chestsReady = true; }   // everything is new to them
 else {
-  const from = store.get("newsSeen", "2.17.1");   // versions before these notes didn't keep track
+  const from = store.get("newsSeen", "2.14.0");   // versions before these notes didn't keep track
   if (newer(window.APP_VERSION, from)) setTimeout(whenFree, 1200, () => showUpdated(from));
   else setTimeout(whenFree, 1200, startChests);
 }
