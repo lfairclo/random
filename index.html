@@ -267,6 +267,7 @@ body.drawer-open #scrim{opacity:1;pointer-events:auto}
 .dr-card small{display:block;color:var(--ink-2);font-size:13px;margin-top:8px}
 .dr-sect{padding:14px 10px 4px;font-size:12px;font-weight:600;color:var(--ink-2)}
 .dr-item{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 10px;border-radius:12px;font-size:15px;font-weight:500;text-align:left}
+.dr-item[hidden]{display:none}
 .dr-item:hover,.dr-item:active{background:var(--fill)}
 .dr-item svg{width:20px;height:20px;flex:none;color:var(--ink-2)}
 .dr-item .pxi{width:18px;height:14px}
@@ -301,6 +302,25 @@ body.drawer-open #scrim{opacity:1;pointer-events:auto}
 .chip i{width:8px;height:8px;border-radius:2px;display:inline-block}
 .chip.pinkchip{background:var(--pink-soft);color:var(--pink-text)}
 .facts .chip{border-radius:0}
+.lb{list-style:none;margin:0 0 18px;padding:0}
+.lb li{display:flex;align-items:center;gap:10px;min-height:60px;padding:6px 0 6px 10px;border-radius:var(--r-md)}
+.lb li.mine{background:var(--pink-soft)}
+.lb-n{width:22px;text-align:center;font-weight:700;color:var(--ink-2)}
+.lb-pic{width:48px;display:grid;place-items:center}
+.lb-pic canvas{max-width:48px;max-height:44px;object-fit:contain}
+.lb-who{flex:1;min-width:0}
+.lb-who b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-who em{font-style:normal;font-size:12px;color:var(--pink-text);margin-left:4px}
+.lb-who small{font-size:13px;color:var(--ink-2)}
+.lb-pts{font:700 15px var(--pixel)}
+.lb-x{width:40px;height:44px;flex:none;color:var(--ink-2);font-size:14px}
+.lb-form{margin:0 0 18px}
+.lb-form>div{display:flex;gap:8px}
+.lb-form .field{flex:1;min-width:0;height:48px}
+.lb-form .btn{flex:none;min-width:92px}
+.lb-err{margin:6px 0 0;font-size:14px;color:var(--pink-text)}
+.lb-err:empty{display:none}
+.lb-form .hint{margin-top:10px}
 .hint{margin:0 0 16px;font-size:15px;line-height:1.5}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .btn{flex:1;min-width:120px;height:48px;padding:0 18px;border-radius:var(--pill);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit;transition:transform .1s}
@@ -927,6 +947,7 @@ window.playBoot = function (opts) {
   <button class="dr-item" data-go="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Saved routes</button>
   <div class="dr-sect">Your collection</div>
   <button class="dr-item" data-go="cities"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M3 11h18v8H3zM10 11v3h4v-3"/></svg>City collectibles<span class="dr-n" id="drCities"></span></button>
+  <button class="dr-item" data-go="board" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v1a4 4 0 0 0 3.4 4M17 6h3v1a4 4 0 0 1-3.4 4M12 15v4M8 20h8"/></svg>Leaderboard</button>
   <button class="dr-item" data-go="import"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Import from Flash Invaders</button>
   <button class="dr-item" data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>Map, filters &amp; settings</button>
   <button class="dr-item" data-go="offline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 4-6 2.5v13L9 17l6 3 6-2.5V11"/><path d="M9 4v13M15 14v6M18 2v6M15.2 5.5 18 8.3l2.8-2.8"/></svg>Offline maps</button>
@@ -1754,11 +1775,189 @@ function looksChanged() {
   }
   drawLogo();
 }
+/* ================= leaderboard ================= */
+/* Names and scores live in a small Firebase database (see firebase/ in the repository for its rules and set-up).
+   These two values are public by design: the rules decide who may write what. Empty means the leaderboard is off. */
+const BOARD = {project: "", key: ""};
+const boardOn = () => !!(BOARD.project && BOARD.key);
+const BOARD_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/, BOARD_MAX = 50;
+/* me: {name, sent}; uid and token: a sign-in without an account, which is what makes the name yours; follow: names in
+   small letters; seen: the last numbers we got for each, for when there's no connection */
+const board = Object.assign({me: null, uid: null, token: null, follow: [], seen: {}}, store.get("board", {}));
+const saveBoard = () => store.set("board", board);
+let boardId = null, boardSigning = null, boardTimer = 0, boardPushing = null;
+async function boardFetch(url, opts = {}) {
+  const r = await fetch(url, {...opts, cache: "no-store", signal: AbortSignal.timeout?.(12000)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || `HTTP ${r.status}`), {status: r.status});
+  return j;
+}
+function boardSignIn() {
+  if (boardId && Date.now() < boardId.until) return Promise.resolve(boardId.token);
+  return boardSigning ||= (async () => {
+    let id, life;
+    if (board.token) {
+      try {
+        const j = await boardFetch(`https://securetoken.googleapis.com/v1/token?key=${BOARD.key}`, {method: "POST", body: new URLSearchParams({grant_type: "refresh_token", refresh_token: board.token})});
+        id = j.id_token; life = j.expires_in; board.token = j.refresh_token; board.uid = j.user_id;
+      } catch (e) {
+        if (!/TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED|INVALID_REFRESH_TOKEN/.test(e.message)) throw e;
+        const name = board.me?.name; board.me = board.token = board.uid = null; saveBoard();
+        if (name) throw Object.assign(new Error("lost"), {lost: name});
+      }
+    }
+    if (!id) {
+      const j = await boardFetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${BOARD.key}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: '{"returnSecureToken":true}'});
+      id = j.idToken; life = j.expiresIn; board.token = j.refreshToken; board.uid = j.localId;
+    }
+    saveBoard();
+    boardId = {token: id, until: Date.now() + (+life || 3600) * 1000 - 120000};
+    return id;
+  })().finally(() => { boardSigning = null; });
+}
+const boardPath = () => `projects/${BOARD.project}/databases/(default)/documents`, BOARD_API = "https://firestore.googleapis.com/v1/";
+const boardDoc = name => `${boardPath()}/players/${name.toLowerCase()}`;
+const boardAuth = async () => ({Authorization: `Bearer ${await boardSignIn()}`, "Content-Type": "application/json"});
+/* only the clothes of OK invaders, by item id */
+const myLook = () => JSON.stringify(Object.fromEntries(Object.entries(lookFor(0, false)).filter(([k, it]) => it && k !== "mark").map(([k, it]) => [k, it.id])));
+function myScore() {
+  const list = [...flashed].map(id => BY_ID.get(id)).filter(Boolean);
+  return {points: pointsEarned(), count: list.length, cities: new Set(list.map(v => v.city)).size, look: myLook()};
+}
+function readPlayer(doc) {
+  const f = doc.fields || {}, n = k => Math.max(0, parseInt(f[k]?.integerValue, 10) || 0), look = {};
+  try { for (const [k, id] of Object.entries(JSON.parse(f.look?.stringValue || "{}"))) if (ITEM.get(id)?.slot === k) look[k] = ITEM.get(id); } catch {}
+  return {name: String(f.name?.stringValue || "").slice(0, 20), uid: f.uid?.stringValue, points: n("points"), count: n("count"), cities: n("cities"), look: Object.fromEntries(Object.entries(look).map(([k, it]) => [k, it.id]))};
+}
+async function boardGet(name) {
+  try { return readPlayer(await boardFetch(BOARD_API + boardDoc(name))); } catch (e) { if (e.status === 404) return null; throw e; }
+}
+async function boardWrite(name, score) {
+  const headers = await boardAuth(), int = n => ({integerValue: String(n)});
+  await boardFetch(BOARD_API + boardDoc(name), {method: "PATCH", headers, body: JSON.stringify({fields: {
+    name: {stringValue: name}, uid: {stringValue: board.uid}, points: int(score.points), count: int(score.count), cities: int(score.cities), look: {stringValue: score.look}}})});
+}
+/* send my score, if it isn't what was sent last */
+function boardPush() {
+  if (!boardOn() || !board.me) return Promise.resolve();
+  return boardPushing ||= (async () => {
+    const score = myScore(), key = JSON.stringify(score), me = board.me;
+    if (me.sent === key) return;
+    await boardWrite(me.name, score);
+    if (board.me === me) { me.sent = key; saveBoard(); }
+  })().finally(() => { boardPushing = null; });
+}
+function boardQueue(wait = 8000) {
+  if (!boardOn() || !board.me) return;
+  clearTimeout(boardTimer);
+  boardTimer = setTimeout(() => boardPush().catch(boardLost), wait);   // no connection: tried again when it's back, or at the next change
+}
+function boardLost(e) { if (e.lost) toast(`Your leaderboard name ${e.lost} can’t be used on this device any more. Join again with another name.`, 6000); }
+addEventListener("online", () => boardQueue(3000));
+async function boardLoad() {
+  if (!board.follow.length) return;
+  const rows = await boardFetch(`${BOARD_API}${boardPath()}:batchGet`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({documents: board.follow.map(boardDoc)})});
+  for (const r of rows) {
+    if (r.found) { const k = r.found.name.split("/").pop(); board.seen[k] = {...readPlayer(r.found), at: Date.now()}; }
+    else if (r.missing) { const k = r.missing.split("/").pop(); board.seen[k] = {...board.seen[k], gone: true}; }
+  }
+  saveBoard();
+}
+const boardWhy = e => e.status === 429 ? "The leaderboard is very busy. Try again later." : e.status ? "The leaderboard isn’t working right now. Try again later." : "Can’t reach the leaderboard. Check your connection.";
+function openBoard() { drawBoard(navigator.onLine === false ? "off" : "load"); if (navigator.onLine !== false) refreshBoard(); }
+async function refreshBoard() {
+  const [push, load] = await Promise.allSettled([boardPush(), boardLoad()]);
+  if (push.reason) boardLost(push.reason);
+  if (sheetFor?.type === "board") drawBoard(load.reason || (push.reason && !push.reason.lost) ? "off" : "");
+}
+function drawBoard(state = "") {
+  const typed = sheetFor?.type === "board" ? {me: $("#lbName")?.value, them: $("#lbAdd")?.value, at: document.activeElement?.id} : {};
+  const mine = myScore(), rows = [{me: true, name: board.me?.name || "You", ...mine, look: JSON.parse(mine.look)},
+    ...board.follow.map(k => ({key: k, name: k, points: 0, count: 0, cities: 0, look: {}, ...board.seen[k]}))]
+    .sort((a, b) => !!a.gone - !!b.gone || b.points - a.points || b.count - a.count || a.name.localeCompare(b.name));
+  const old = Math.min(...board.follow.map(k => board.seen[k]?.at || Infinity));
+  openSheet("board", head("Leaderboard", "You and the people you follow.") + `
+    ${state === "off" ? `<div class="note" role="status">Can’t reach the leaderboard right now.${Number.isFinite(old) ? ` Scores are from ${new Date(old).toLocaleDateString(undefined, {day: "numeric", month: "long"})}.` : ""}</div>` : ""}
+    <ol class="lb">${rows.map((r, i) => `<li class="${r.me ? "mine" : ""}"><span class="lb-n">${r.gone ? "–" : i + 1}</span><span class="lb-pic"></span>
+      <span class="lb-who"><b>${esc(r.name)}${r.me && board.me ? " <em>You</em>" : ""}</b><small>${r.gone ? "No longer on the leaderboard" : `${r.count.toLocaleString()} invader${r.count === 1 ? "" : "s"} · ${r.cities.toLocaleString()} ${r.cities === 1 ? "city" : "cities"}`}</small></span>
+      <span class="lb-pts">${r.gone ? "" : r.points.toLocaleString()}</span>${r.me ? '<span class="lb-x"></span>' : `<button class="lb-x" data-drop="${esc(r.key)}" aria-label="Stop following ${esc(r.name)}">✕</button>`}</li>`).join("")}</ol>
+    <form class="lb-form" id="lbFollow"><label class="label" for="lbAdd">Follow someone</label><div><input class="field" id="lbAdd" maxlength="20" placeholder="Their leaderboard name" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go"><button class="btn primary">Follow</button></div><p class="lb-err" role="alert"></p></form>
+    ${board.me ? `<p class="hint">Friends can follow you by typing <b>${esc(board.me.name)}</b>. Your score updates by itself. <button class="linkbtn" id="lbLeave">Leave the leaderboard</button></p>`
+      : `<form class="lb-form" id="lbJoin"><label class="label" for="lbName">Choose a name so friends can follow you</label><div><input class="field" id="lbName" maxlength="20" placeholder="Not your real name" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go"><button class="btn primary">Join</button></div><p class="lb-err" role="alert"></p>
+        <p class="hint">Anyone who types your name can see your points, how many invaders and cities you’ve flashed, and what your invader wears. They can’t see which invaders, or where you are.</p></form>`}`);
+  sheet.querySelectorAll(".lb-pic").forEach((el, i) => {
+    const look = Object.fromEntries(["color", "hat", "face", "body", "extra", "edge"].map(k => [k, ITEM.get(rows[i].look?.[k]) || null]));
+    el.append(drawLook(document.createElement("canvas"), 0, {scale: 2, look}));
+  });
+  sheet.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => { const k = b.dataset.drop; board.follow = board.follow.filter(x => x !== k); delete board.seen[k]; saveBoard(); drawBoard(state); });
+  const form = (id, input, go) => {
+    const f = $(id); if (!f) return;
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const name = $(input).value.trim(), err = f.querySelector(".lb-err"), b = f.querySelector(".btn");
+      if (b.disabled) return;
+      err.textContent = "";
+      if (!BOARD_NAME.test(name)) { err.textContent = "Names are 3 to 20 letters, numbers, - or _, with no spaces."; return; }
+      b.disabled = true;
+      let why; try { why = await go(name); } catch (x) { why = x.lost ? "" : boardWhy(x); boardLost(x); }
+      b.disabled = false;
+      if (why !== undefined) { err.textContent = why; return; }
+      $(input) && ($(input).value = "");
+      if (sheetFor?.type === "board") drawBoard();
+    };
+  };
+  form("#lbFollow", "#lbAdd", async name => {
+    const k = name.toLowerCase();
+    if (k === board.me?.name.toLowerCase()) return "That’s you!";
+    if (board.follow.includes(k)) return "You already follow them.";
+    if (board.follow.length >= BOARD_MAX) return `You can follow up to ${BOARD_MAX} people.`;
+    const p = await boardGet(name);
+    if (!p) return `Nobody is called ${name}. They need to join in Invader Radar → Leaderboard first.`;
+    if (!board.follow.includes(k)) board.follow.push(k);
+    board.seen[k] = {...p, at: Date.now()}; saveBoard();
+    toast(`You’re following ${p.name}`);
+  });
+  form("#lbJoin", "#lbName", async name => {
+    await boardSignIn();
+    const p = await boardGet(name);
+    if (p && p.uid !== board.uid) return `${name} is taken. Try another name.`;
+    const score = myScore();
+    try { await boardWrite(name, score); } catch (e) { if (e.status === 403) return `${name} is taken. Try another name.`; throw e; }
+    board.me = {name, sent: JSON.stringify(score)}; board.follow = board.follow.filter(x => x !== name.toLowerCase()); saveBoard();
+    toast(`You’re on the leaderboard as ${name} 🎉`);
+  });
+  if ($("#lbLeave")) $("#lbLeave").onclick = () => {
+    openModal(`<h3>Leave the leaderboard?</h3><p>${esc(board.me.name)} and your score are deleted from it, and someone else could take the name. Your flashed invaders and points stay.</p>
+      <div class="actions"><button class="btn ghost" id="lvNo">Stay</button><button class="btn primary" id="lvYes">Leave</button></div>`);
+    $("#lvNo").onclick = closeModal;
+    $("#lvYes").onclick = async () => {
+      const b = $("#lvYes"); b.disabled = true; clearTimeout(boardTimer);
+      try {
+        await boardPushing?.catch(() => {});
+        await boardFetch(BOARD_API + boardDoc(board.me.name), {method: "DELETE", headers: await boardAuth()});
+        board.me = null; saveBoard(); toast("You’ve left the leaderboard");
+      } catch (e) { e.lost ? boardLost(e) : toast(boardWhy(e), 4000); }
+      closeModal(); if (sheetFor?.type === "board") drawBoard();
+    };
+  };
+  if (typed.me && $("#lbName")) $("#lbName").value = typed.me;
+  if (typed.them && $("#lbAdd")) $("#lbAdd").value = typed.them;
+  if (/^lb(Name|Add)$/.test(typed.at || "")) document.getElementById(typed.at)?.focus({preventScroll: true});
+}
+/* from a backup: who you follow, and your name if this device doesn't have one */
+function restoreBoard(text) {
+  let j; try { j = JSON.parse(text).board; } catch { return; }
+  if (!j || typeof j !== "object") return;
+  if (Array.isArray(j.follow)) board.follow = [...new Set([...board.follow, ...j.follow.filter(n => typeof n === "string" && BOARD_NAME.test(n)).map(n => n.toLowerCase())])].slice(0, BOARD_MAX);
+  if (!board.me && BOARD_NAME.test(j.me?.name || "") && typeof j.token === "string") { board.me = {name: j.me.name}; board.token = j.token; board.uid = null; boardId = null; }
+  saveBoard(); boardQueue(3000);
+}
+
 /* after any change to what's flashed: points may have come or gone */
 let debtTimer = 0, usableTold = usable;
 function syncPoints() {
   const before = usable; usable = usableItems();
-  queueChests();
+  queueChests(); boardQueue();
   if (before.size === usable.size && [...before].every(id => usable.has(id))) return;
   looksChanged();
   clearTimeout(debtTimer);
@@ -2689,7 +2888,7 @@ async function shareApp() {
     toast(await copyText(url) ? "Link copied. Paste it anywhere to share." : "Couldn’t copy the link");
 }
 function saveBackup() {
-  const blob = new Blob([JSON.stringify({flashed: [...flashed].sort(), shop, exported: new Date().toISOString()}, null, 1)], {type: "application/json"});
+  const blob = new Blob([JSON.stringify({flashed: [...flashed].sort(), shop, board: {me: board.me && {name: board.me.name}, token: board.me ? board.token : null, follow: board.follow}, exported: new Date().toISOString()}, null, 1)], {type: "application/json"});
   const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: "flashed-invaders.json"});
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -2711,7 +2910,7 @@ function wireBackup() {
     const file = e.target.files[0]; if (!file) return;
     const text = await file.text(), ids = idsFromText(text.replace(/"shop"[\s\S]*/, ""));
     if (!ids.length) { toast("No invader IDs found in that file"); return; }
-    ids.forEach(id => flashed.add(id)); saveFlashed(); restoreShop(text); refreshData();
+    ids.forEach(id => flashed.add(id)); saveFlashed(); restoreShop(text); restoreBoard(text); refreshData();
     toast(`Restored ${ids.length} flashed mosaics`); openSettings();
   };
 }
@@ -2748,6 +2947,7 @@ function openDrawer() {
     <small>${(total - done).toLocaleString()} still on the walls to find</small>`;
   $("#drCities").textContent = `${cityItems().length}/${CITY_ITEMS.length}`;
   $("#drFoot").textContent = `Version ${window.APP_VERSION} · ${INV.length.toLocaleString()} mosaics in ${cities.length} places`;
+  drawer.querySelector('[data-go="board"]').hidden = !boardOn();
   drawer.querySelector('[data-go="install"]').hidden = !(IS_IOS && !STANDALONE);
   document.body.classList.add("drawer-open");
   drawer.setAttribute("aria-hidden", "false"); $("#settingsBtn").setAttribute("aria-expanded", "true");
@@ -2775,6 +2975,7 @@ drawer.addEventListener("click", e => {
   else if (go === "offline") openOffline();
   else if (go === "customize") openCustomize();
   else if (go === "cities") openCities();
+  else if (go === "board") openBoard();
   else if (go === "share") shareApp();
   else if (go === "install") { closeSheet(); showInstall(); }
   else if (go === "new") { closeSheet(); showWhatsNew(); }
@@ -4509,6 +4710,7 @@ else {
   if (newer(window.APP_VERSION, from)) setTimeout(whenFree, 1200, () => showUpdated(from));
   else setTimeout(whenFree, 1200, startChests);
 }
+boardQueue();
 
 /* ================= opened without a connection ================= */
 /* the desk and computer in both little scenes; the screen is 26 x 18 at 58, 36 */
