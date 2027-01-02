@@ -2,6 +2,11 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.21.1 (2 January 2027)
+
+### Changed
+- Miami's collectible is a palm tree instead of a roller skate.
+
 ## 2.21.0 (2 January 2027)
 
 ### Added

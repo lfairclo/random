@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.21.0";
+window.APP_VERSION = "2.21.1";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -649,6 +649,7 @@ html.rnd body.drawer-open #drawer{transform:none}
      An older copy of the app reads this from the new page to say what an update brings, so keep it valid JSON. -->
 <script type="application/json" id="news">
 [
+["2.21.1", "🌴", "Miami’s palm tree", "Miami’s collectible is now a palm tree instead of a roller skate."],
 ["2.21.0", "🎁", "City collectibles", "Flash your first invader in a city to open a chest: a collectible from there, and 100 points. There are 83, and you can see them all in the menu."],
 ["2.21.0", "📷", "Quick map buttons", "On phones, hide or show flashed and destroyed invaders from the top right of the map."],
 ["2.21.0", "☂️", "New umbrella", "It’s teal now, so it doesn’t look like a hidden invader."],
@@ -1606,7 +1607,7 @@ const CITY_ITEMS = [
   ["MAN", "extra", "Worker bee", "...ss.ss.|..sssss..|..yksyk..|kyykyykyy|ykykyykyk|.ykyykyy.|..k..k..."],
   ["MARS", "extra", "Bar of soap", ".b...b..|...b....|.b...b..|llllllll|lelelele|leelleel|llllllll|eeeeeeee"],
   ["MEN", "extra", "Sandals", "..nnnn..|.nn..nn.|.n....n.|nnnn..nn|nnnnnnnn|cccccccc"],
-  ["MIA", "extra", "Roller skate", "iii....|iwi....|iiii...|iiiiii.|iiiiiii|ttttttt|.y...y.|.y...y."],
+  ["MIA", "extra", "Palm tree", "..ee.ee.|.eeeeeee|eeleeele|e.onno.e|e..nn..e|...n....|..nn....|..nn....|.cccccc.|tttttttt"],
   ["MLB", "extra", "Flat white", "..g.g..|.kkkkk.|kkkkkkk|.ccccc.|.nnnnn.|.ncccn.|.nnnnn.|..ccc.."],
   ["MLGA", "extra", "Paint palette", "...nnnn..|.nnrnnyn.|nnnnnnnnn|nbnn..nnn|nnnn..nn.|nennpnn..|.nnnn...."],
   ["MPL", "extra", "Flower tram", "...kk...|uuuuuuuu|ubbubbbu|ubbubbbu|uyuuiuyu|uuyuuiuu|.kk..kk."],
