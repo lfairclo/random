@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <script>
 /* The version number lets the app notice when the website has been updated. Bump it with every change. */
-window.APP_VERSION = "2.21.2";
+window.APP_VERSION = "2.22.0";
 /* while the map loads: after a second, an invader walks across the search bar (removed when the map has loaded) */
 document.documentElement.classList.add("loading");
 setTimeout(function () { var r = document.documentElement; if (r.classList.contains("loading")) r.classList.add("slow"); }, 1000);
@@ -669,6 +669,7 @@ html.rnd body.drawer-open #drawer{transform:none}
      An older copy of the app reads this from the new page to say what an update brings, so keep it valid JSON. -->
 <script type="application/json" id="news">
 [
+["2.22.0", "🏆", "Leaderboard", "Choose a name, then type your friends’ names to follow their points. It’s in the menu."],
 ["2.21.0", "🎁", "City collectibles", "Flash your first invader in a city to get something from there to wear, and 100 points. There are 83 to find, all in the menu."],
 ["2.21.0", "✨", "New animations", "Collectibles burst out of a glowing chest, invaders land when you open the app, and there are little scenes for updates and for being offline."],
 ["2.19.0", "🎨", "Customize and the shop", "Flash invaders to earn points, then spend them on colors, hats, accessories and app icons."],
@@ -1778,7 +1779,7 @@ function looksChanged() {
 /* ================= leaderboard ================= */
 /* Names and scores live in a small Firebase database (see firebase/ in the repository for its rules and set-up).
    These two values are public by design: the rules decide who may write what. Empty means the leaderboard is off. */
-const BOARD = {project: "", key: ""};
+const BOARD = {project: "invader-radar-mdxvfr", key: "AIzaSyAxyJ9d6RLDsS6fEcepscSERmvHSJbRSH8"};
 const boardOn = () => !!(BOARD.project && BOARD.key);
 const BOARD_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/, BOARD_MAX = 50;
 /* me: {name, sent}; uid and token: a sign-in without an account, which is what makes the name yours; follow: names in

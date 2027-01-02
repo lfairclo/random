@@ -2,6 +2,11 @@
 
 Everything that changed in Invader Radar since [lfairclo's version 2.8.0](https://github.com/lfairclo/random) (12 December 2026), newest first.
 
+## 2.22.0 (2 January 2027)
+
+### Added
+- **Leaderboard.** Choose a name in Menu → Leaderboard, then type your friends' names to follow their points. Anyone who types your name can see your points, how many invaders and cities you've flashed, and what your invader wears, but not which invaders or where you are. You can leave at any time, which deletes your name and score.
+
 ## 2.21.2 (2 January 2027)
 
 ### Changed
